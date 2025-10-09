@@ -1,5 +1,7 @@
-from typing import TypedDict
 from typing import Annotated
+
+from pydantic import BaseModel
+
 from agents.dp_agent.coding.graph import coding_agent
 from agents.dp_agent.planning.graph import planning_agent
 from langgraph.graph import StateGraph, add_messages
@@ -9,7 +11,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-class State(TypedDict):
+class State(BaseModel):
     messages: Annotated[list, add_messages]
 
 builder = StateGraph(State)
