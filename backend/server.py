@@ -1,4 +1,4 @@
-from typing import TypedDict, Annotated
+from typing import Annotated
 
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
@@ -7,6 +7,7 @@ from langchain_core.messages import (
     message_chunk_to_message, ToolMessage
 )
 from langgraph.graph import add_messages
+from pydantic import BaseModel
 
 from graph import graph
 
@@ -15,7 +16,7 @@ app = FastAPI(
     description="API for openwebui-pipelines",
 )
 
-class State(TypedDict):
+class State(BaseModel):
     messages: Annotated[list, add_messages]
 
 @app.post("/openwebui-pipelines/api/stream")

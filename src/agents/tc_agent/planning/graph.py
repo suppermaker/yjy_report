@@ -13,7 +13,6 @@ planning_agent = create_react_agent(
         api_key=os.getenv("VLLM_API_KEY", ''),
         streaming=True
     ),
-    api_key=os.getenv("VLLM_API_KEY", ''),
         tools=[recall, transfer_to_coding_agent],
         prompt=prompt_common
     )
