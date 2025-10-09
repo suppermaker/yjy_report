@@ -7,7 +7,7 @@ MODEL_PATH = os.getenv("MODEL_PATH", 'workspace/model_cache') + '/qwen/Qwen3-Rer
 
 model = AutoModelForCausalLM.from_pretrained(
     MODEL_PATH,
-    device_map="cuda" if torch.cuda.is_available() else "cpu",
+    device_map="npu" if torch.npu.is_available() else "cpu",
     local_files_only=True,
     torch_dtype=torch.float16
 ).eval()

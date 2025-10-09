@@ -7,6 +7,6 @@ MODEL_PATH = os.getenv("MODEL_PATH", 'workspace/model_cache') + '/qwen/Qwen3-Emb
 
 model = HuggingFaceEmbeddings(
     model_name=MODEL_PATH,
-    model_kwargs={"device": "cuda" if torch.cuda.is_available() else "cpu"},
+    model_kwargs={"device": "npu" if torch.npu.is_available() else "cpu"},
     encode_kwargs={"normalize_embeddings": False}
 )

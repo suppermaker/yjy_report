@@ -8,12 +8,9 @@ from agents.mpc_agent.planning.tools import recall, transfer_to_coding_agent
 
 planning_agent = create_react_agent(
         model=ChatLiteLLM(
-            model="openai/qwen3-coder-plus",
-            api_base='https://dashscope.aliyuncs.com/compatible-mode/v1',
-            api_key=os.getenv("QWEN_API_KEY"),
-            # api_base='https://open.bigmodel.cn/api/paas/v4',
-            # api_key=os.getenv("GLM_API_KEY"),
-            # model="openai/glm-4.5",
+            model="hosted_vllm/qwen3-next-80b-a3b-instruct",
+            api_base=os.getenv("VLLM_BASE_URL"),
+            api_key=os.getenv("VLLM_API_KEY", ''),
             streaming=True
         ),
         tools=[recall, transfer_to_coding_agent],
