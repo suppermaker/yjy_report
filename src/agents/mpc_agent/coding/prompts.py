@@ -156,7 +156,6 @@ print(result)
 p1.close()
 ```
 Return just the code implementations, divide into blocks according to the roles of the participants (e.g., P0, P1, etc.).
-After providing the full code implementation, immediately execute the code using the `run_python_interpreter` tool within the same response to verify correctness, goto step 5.
 
 ## Step 5: Check The Execute Result And Correct Your Implementation
 - Iff both the code syntax and semantics are correct (i.e., the execution produces the expected result), immediately call `finish` to finish the task. Then, output the final implementation again.
@@ -168,7 +167,6 @@ FAKE_USER_MSG_FOR_LOC = (
     'If not, continue searching for additional locations related to the task.\n'
     # 'Verify that you have carefully analyzed the impact of the found locations on the repository, especially their dependencies. '
     # 'If you think you can solved the task based on the information currently obtained, please send your final answer to user through message and then call `finish` to finish.\n'
-    'If you think you can solved the task based on the information currently obtained, please invoke `run_python_interpreter` tool to execute the code and check if the code is correct.\n'
     'IMPORTANT: YOU SHOULD NEVER ASK FOR HUMAN HELP.\n'
 )
 

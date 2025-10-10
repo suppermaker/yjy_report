@@ -21,7 +21,7 @@ coding_agent = create_react_agent(   #这是一个智能体（Agent），它会�
             api_key=os.getenv("VLLM_API_KEY", ''),
             streaming=True,
         ),
-        tools=ToolNode([explore_tree_structure,search_code_snippets,get_entity_contents, skip_tool, finish, sync_run_python_interpreter]), 
+        tools=ToolNode([explore_tree_structure,search_code_snippets,get_entity_contents, skip_tool, finish]),
         checkpointer=checkpointer,
         prompt="""You are a helpful assistant that can interact with a computer to solve tasks.
 <IMPORTANT>
