@@ -9,10 +9,9 @@ agent = create_react_agent(
     model=ChatLiteLLM(
         model="hosted_vllm/qwen3-next-80b-a3b-instruct",
         api_base=os.getenv("VLLM_BASE_URL"),
-        api_key=os.getenv("VLLM_API_KEY", ''),
+        api_key=os.getenv("VLLM_API_KEY", ""),
     ),
     tools=[],
     prompt=prompt.system_prompt,
-    name="Security Proof Expert"
+    name="UC Security Proof Expert",
 )
-

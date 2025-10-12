@@ -8,6 +8,7 @@ from accelerate import Accelerator
 import torch
 import gc
 from dotenv import load_dotenv
+from models.embedding import qwen3_embedding_0___6b
 
 load_dotenv()
 os.environ['HF_ENDPOINT'] = 'https://hf-mirror.com/'
@@ -22,12 +23,7 @@ torch.cuda.set_device(local_rank)
 torch.cuda.empty_cache()
 gc.collect()
 
-embeddings = HuggingFaceEmbeddings(
-    # model_name="BAAI/bge-code-v1",
-    model_name="Qwen/Qwen3-Embedding-0.6B",
-    model_kwargs={"device": "cuda"},
-    encode_kwargs={"normalize_embeddings": False}
-)
+embeddings = qwen3_embedding_0___6b.model
 
 md_folder_path = os.path.join(os.path.dirname(__file__), "doc", "deepwiki")
 
@@ -80,7 +76,7 @@ for root, _, files in os.walk(md_folder_path):
 
             all_docs.extend(docs)
 
-URI = os.path.join(os.path.dirname(__file__), "dp_milvus_0.6b.db")
+URI = os.environ["MILVUS_URI"]
 
 if all_docs:
     # 进一步减小批次大小以避免显存不足
@@ -131,7 +127,7 @@ if all_docs:
                 vector_store = Milvus.from_documents(
                     documents=batch_docs,
                     embedding=embeddings,
-                    collection_name="markdown_collection",
+                    collection_name="dp",
                     connection_args={"uri": URI},
                 )
                 print(f"✓ 成功创建collection并写入第 {batch_num} 批次的 {len(batch_docs)} 个文档")
@@ -166,7 +162,7 @@ if all_docs:
                         vector_store = Milvus.from_documents(
                             documents=batch_docs,
                             embedding=embeddings,
-                            collection_name="markdown_collection",
+                            collection_name="dp",
                             connection_args={"uri": URI},
                         )
                         print(f"✓ 修复后成功创建collection并写入第 {batch_num} 批次的 {len(batch_docs)} 个文档")

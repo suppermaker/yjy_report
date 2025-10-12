@@ -26,8 +26,8 @@ from toolkits.code_search.plugins.location_tools.repo_ops.repo_ops import set_cu
 # ----------------- 初始化设置 -----------------
 load_dotenv(override=True)
 os.environ['HF_ENDPOINT'] = 'https://hf-mirror.com/'
-MILVUS_URI = './src/agents/dp_agent/planning/RAG/dp_milvus_0.6b.db'
-COLLECTION_NAME = "markdown_collection"
+MILVUS_URI = os.environ['MILVUS_URI']
+COLLECTION_NAME = "dp"
 vector_db = Milvus(
     embedding_function=qwen3_embedding_0___6b.model,
     collection_name=COLLECTION_NAME,

@@ -1,19 +1,14 @@
 import os
-from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_milvus import Milvus
 from langchain_text_splitters import MarkdownHeaderTextSplitter
+from models.embedding import qwen3_embedding_0___6b
 
 os.environ['HF_ENDPOINT'] = 'https://hf-mirror.com/'
 EMBEDDING_MODEL_PATH = os.getenv("EMBEDDING_MODEL_PATH", "Qwen/Qwen3-Embedding-0.6B")
 
-embeddings = HuggingFaceEmbeddings(
-    # model_name="BAAI/bge-code-v1",
-    model_name=EMBEDDING_MODEL_PATH,
-    model_kwargs={"device": "cuda"},
-    encode_kwargs={"normalize_embeddings": False}
-)
+embeddings = qwen3_embedding_0___6b.model
 
-md_folder_path = "/media/xidiannss/part22/zc_llm/ABE_agent/src/agent/planning/RAG/doc/deepwiki"
+md_folder_path = os.path.join(os.path.dirname(__file__), "doc", "deepwiki")
 
 # 定义如何分割Markdown文档
 headers_to_split_on = [
@@ -45,13 +40,13 @@ for root, _, files in os.walk(md_folder_path):
 
             all_docs.extend(docs)
 
-URI = "./milvus_0.6b.db"
+URI = os.environ["MILVUS_URI"]
 
 if all_docs:
     vector_store = Milvus.from_documents(
         documents=all_docs,
         embedding=embeddings,
-        collection_name="markdown_collection",
+        collection_name="abe",
         connection_args={"uri": URI},
     )
     print(f"成功将 {len(all_docs)} 个文档块从 {len(files)} 个文件存入Milvus")

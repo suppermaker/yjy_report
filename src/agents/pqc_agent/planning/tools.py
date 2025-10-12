@@ -23,8 +23,8 @@ from toolkits.code_search.plugins.location_tools.repo_ops.repo_ops import (
 
 milvus_retriever = Milvus(
     embedding_function=qwen3_embedding_0___6b.model,
-    collection_name="markdown_collection",
-    connection_args={"uri": "./src/agents/pqc_agent/planning/RAG/milvus_0.6b.db"},
+    collection_name="pqc",
+    connection_args={"uri": os.environ['MILVUS_URI']},
 ).as_retriever(search_type="similarity", search_kwargs={"k": 20})
 
 

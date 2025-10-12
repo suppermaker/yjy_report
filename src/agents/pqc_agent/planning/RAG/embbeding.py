@@ -5,7 +5,7 @@ from langchain_text_splitters import MarkdownHeaderTextSplitter
 
 from models.embedding.qwen3_embedding_0___6b import model as embeddings
 
-md_folder_path = "src/agents/pqc_agent/planning/RAG/doc"
+md_folder_path = os.path.join(os.path.dirname(__file__), "doc")
 
 # 定义如何分割Markdown文档
 headers_to_split_on = [
@@ -38,13 +38,13 @@ for root, _, files in os.walk(md_folder_path):
 
             all_docs.extend(docs)
 
-print(f"找到 {len(all_docs)} 个文档块，来自 {len(files)} 个文件")
+# print(f"找到 {len(all_docs)} 个文档块，来自 {len(files)} 个文件")
 
-URI = "src/agents/pqc_agent/planning/RAG/milvus_0.6b.db"
+URI = os.environ["MILVUS_URI"]
 
 vector_store = Milvus(
     embedding_function=embeddings,
-    collection_name="markdown_collection",
+    collection_name="pqc",
     connection_args={"uri": URI},
 )
 
