@@ -24,13 +24,13 @@ from toolkits.code_search.plugins.location_tools.repo_ops.repo_ops import (
 milvus_retriever = Milvus(
     embedding_function=qwen3_embedding_0___6b.model,
     collection_name="pqc",
-    connection_args={"uri": os.environ['MILVUS_URI']},
+    connection_args={"uri": os.environ["MILVUS_URI"]},
 ).as_retriever(search_type="similarity", search_kwargs={"k": 20})
 
 
 recall_prompt_template = PromptTemplate.from_template(
     """
-你是一个后量子加密算法专家，根据以下文档内容，结合用户需求提炼实现路径:  
+你是一个后量子加密算法专家，根据以下文档内容，结合用户需求提炼实现路径:
 输出完成后，请一定调用 `transfer_to_coding_agent` 工具来移交控制权。
 
 {docs}
@@ -52,7 +52,7 @@ recall_prompt_template = PromptTemplate.from_template(
 - 功能描述: [精简描述]
 - 与需求相关性: [说明]
 - 用法示例: [简要用法]（如果需要使用的是某种安全基础算术运算，使用重载运算符而不是原函数表示）
-- 模块路径: [模块文件路径]
+- 模块路径: [源代码文件路径]
 
 ### [模块名称2]
 ...
@@ -64,6 +64,8 @@ recall_prompt_template = PromptTemplate.from_template(
 ...
 
 进入代码生成阶段...
+
+规划完成，调用`transfer_to_coding_agent`工具。
 """
 )
 
@@ -135,7 +137,7 @@ def transfer_to_coding_agent(
     repo_name = config.get("configurable", {}).get("repo_name", "liboqs-python")
     os.environ["GRAPH_INDEX_DIR"] = f"{index_path}/index/graph_index_v2.3"
     os.environ["BM25_INDEX_DIR"] = f"{index_path}/index/BM25_index"
-    
+
     custom_instance = {
         "instance_id": repo_name,
         "repo": repo_name,
