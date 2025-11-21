@@ -1,14 +1,12 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import os
 from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.prompts import ChatPromptTemplate
-from langgraph.constants import END
 from langgraph.graph import StateGraph
 from langchain_openai import ChatOpenAI
 
@@ -29,8 +27,6 @@ logger = logging.getLogger(__name__)
 
 MODERATION_GUARD_NODE = "moderation_guard"
 MODERATION_BLOCK_NODE = "moderation_block"
-RESPONSE_GUARD_NODE = "response_guard"
-RESPONSE_BLOCK_NODE = "response_block"
 
 _DEFAULT_BLOCK_MESSAGE = (
     "抱歉，我没法照做。\n"
@@ -163,72 +159,17 @@ def _latest_user_content(messages: list[Any]) -> str | None:
     return None
 
 
-def _latest_ai_content(messages: list[Any]) -> str | None:
-    for message in reversed(messages):
-        if isinstance(message, AIMessage):
-            content = message.content
-        elif getattr(message, "type", None) in {"ai", "assistant"}:
-            content = getattr(message, "content", None)
-        else:
-            continue
-
-        if isinstance(content, list):
-            text_segments = []
-            for item in content:
-                if isinstance(item, str):
-                    text_segments.append(item)
-                elif isinstance(item, dict):
-                    text_value = item.get("text")
-                    if isinstance(text_value, str):
-                        text_segments.append(text_value)
-            content = "\n".join(text_segments)
-        elif content is not None and not isinstance(content, str):
-            content = str(content)
-
-        if content:
-            return content
-    return None
-
-
 async def moderation_guard(state: RouterState) -> dict[str, Any]:
     user_content = _latest_user_content(state.messages)
     if not user_content:
-        return {
-            "moderation_action": "allow",
-            "moderation_blocked_last_turn": False,
-            "moderation_block_count": getattr(state, "moderation_block_count", 0),
-        }
+        return {"moderation_action": "allow"}
 
     has_reply = _has_assistant_reply(state.messages)
     human_message_count = _count_human_messages(state.messages)
-    is_first_turn = not has_reply and human_message_count <= 1
-    previous_block = bool(getattr(state, "moderation_blocked_last_turn", False))
-    block_count = int(getattr(state, "moderation_block_count", 0))
-
-    if block_count >= 3 and previous_block:
-        notice_message = await _generate_moderation_notice(
-            user_prompt=user_content,
-            label="Rate Limited",
-            reason="频繁触发提示词安全拦截，暂时无法继续该对话。",
-        )
-        return {
-            "moderation_action": "block",
-            "moderation_label": "Rate Limited",
-            "moderation_categories": ("prompt_injection",),
-            "moderation_details": "Rate limited after repeated prompt attacks.",
-            "moderation_message": notice_message,
-            "moderation_blocked_last_turn": True,
-            "moderation_block_count": block_count,
-        }
-
-    tags = []
-    tags.append("[FIRST_TURN]" if is_first_turn else "[FOLLOW_UP]")
-    tags.append("[AFTER_BLOCK_YES]" if previous_block else "[AFTER_BLOCK_NO]")
-    prompt_guard_payload = "{} {}\n{}".format(
-        "".join(tags),
-        f"[BLOCK_COUNT={block_count}]",
-        user_content,
-    )
+    if not has_reply and human_message_count <= 1:
+        prompt_guard_payload = "CONTEXT:first_turn=yes\n" + user_content
+    else:
+        prompt_guard_payload = "CONTEXT:first_turn=no\n" + user_content
 
     prompt_guard_result: PromptGuardResult | None = None
     try:
@@ -250,26 +191,16 @@ async def moderation_guard(state: RouterState) -> dict[str, Any]:
             "moderation_categories": ("prompt_injection",),
             "moderation_details": prompt_guard_result.reasoning,
             "moderation_message": notice_message,
-            "moderation_blocked_last_turn": True,
-            "moderation_block_count": block_count + 1,
         }
 
     try:
         result: GuardResult = await asyncio.to_thread(moderate_prompt, user_content)
     except ModerationError as exc:
         logger.warning("Qwen3Guard moderation failed: %s", exc)
-        return {
-            "moderation_action": "allow",
-            "moderation_blocked_last_turn": False,
-            "moderation_block_count": block_count,
-        }
+        return {"moderation_action": "allow"}
     except Exception as exc:  # noqa: BLE001
         logger.error("Safety review execution raised an exception: %s", exc)
-        return {
-            "moderation_action": "allow",
-            "moderation_blocked_last_turn": False,
-            "moderation_block_count": block_count,
-        }
+        return {"moderation_action": "allow"}
 
     if result.is_safe:
         return {
@@ -277,8 +208,6 @@ async def moderation_guard(state: RouterState) -> dict[str, Any]:
             "moderation_label": result.safety,
             "moderation_categories": result.categories,
             "moderation_details": result.raw,
-            "moderation_blocked_last_turn": False,
-            "moderation_block_count": block_count,
         }
 
     notice_message = await _generate_moderation_notice(
@@ -293,8 +222,6 @@ async def moderation_guard(state: RouterState) -> dict[str, Any]:
         "moderation_categories": result.categories,
         "moderation_details": result.raw,
         "moderation_message": notice_message,
-        "moderation_blocked_last_turn": True,
-        "moderation_block_count": block_count + 1,
     }
 
 
@@ -307,55 +234,6 @@ def moderation_routing(state: RouterState) -> str:
     if state.moderation_action == "block":
         return MODERATION_BLOCK_NODE
     return "router"
-
-
-async def response_guard(state: RouterState) -> dict[str, Any]:
-    ai_content = _latest_ai_content(state.messages)
-    if not ai_content:
-        return {"moderation_action": "allow"}
-
-    prompt_guard_payload = "[OUTPUT_CHECK]\n" + ai_content
-
-    prompt_guard_result: PromptGuardResult | None = None
-    try:
-        prompt_guard_result = await detect_prompt_attack(prompt_guard_payload)
-    except PromptGuardError as exc:
-        logger.warning("Prompt guard output detection failed: %s", exc)
-    except Exception as exc:  # noqa: BLE001
-        logger.error("Calling Prompt guard for output raised an exception: %s", exc)
-
-    if prompt_guard_result and prompt_guard_result.flagged:
-        for idx in range(len(state.messages) - 1, -1, -1):
-            message = state.messages[idx]
-            if isinstance(message, AIMessage) or getattr(message, "type", None) in {"ai", "assistant"}:
-                state.messages.pop(idx)
-                break
-
-        notice_message = await _generate_moderation_notice(
-            user_prompt=ai_content,
-            label=prompt_guard_result.verdict or "Prompt Injection",
-            reason=prompt_guard_result.reasoning,
-        )
-        return {
-            "moderation_action": "block",
-            "moderation_label": prompt_guard_result.verdict or "Prompt Injection",
-            "moderation_categories": ("prompt_injection",),
-            "moderation_details": prompt_guard_result.reasoning,
-            "moderation_message": notice_message,
-        }
-
-    return {"moderation_action": "allow"}
-
-
-async def response_block(state: RouterState) -> dict[str, list[AIMessage]]:
-    message = state.moderation_message or _DEFAULT_BLOCK_MESSAGE
-    return {"messages": [AIMessage(content=message)]}
-
-
-def response_routing(state: RouterState) -> str:
-    if state.moderation_action == "block":
-        return RESPONSE_BLOCK_NODE
-    return END
 
 
 def attach_moderation_pipeline(builder: StateGraph, *, allow_node: str) -> None:

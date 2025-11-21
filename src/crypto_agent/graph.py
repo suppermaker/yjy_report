@@ -3,17 +3,11 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from langgraph.constants import END
 from langgraph.graph import StateGraph
 
 from crypto_agent.moderation.nodes import (
     MODERATION_GUARD_NODE,
-    RESPONSE_BLOCK_NODE,
-    RESPONSE_GUARD_NODE,
     attach_moderation_pipeline,
-    response_block,
-    response_guard,
-    response_routing,
 )
 from crypto_agent.router import RouterState, create_router_node
 from crypto_agent.router.sub_agent_registry import SubAgentRegistry
@@ -64,17 +58,6 @@ builder = StateGraph(RouterState)
 
 attach_moderation_pipeline(builder, allow_node="router")
 builder.add_node("router", create_router_node(sub_agent_registry))
-builder.add_node(RESPONSE_GUARD_NODE, response_guard)
-builder.add_node(RESPONSE_BLOCK_NODE, response_block)
-builder.add_conditional_edges(
-    RESPONSE_GUARD_NODE,
-    response_routing,
-    {
-        RESPONSE_BLOCK_NODE: RESPONSE_BLOCK_NODE,
-        END: END,
-    },
-)
-builder.add_edge(RESPONSE_BLOCK_NODE, END)
 
 
 def routing_function(state: RouterState) -> str:
@@ -85,7 +68,6 @@ def routing_function(state: RouterState) -> str:
 
 for agent in sub_agent_registry.values():
     builder.add_node(agent.name, agent.agent)
-    builder.add_edge(agent.name, RESPONSE_GUARD_NODE)
 
 builder.add_conditional_edges(
     "router",
