@@ -10,8 +10,8 @@ class Pipeline:
 
     def __init__(self):
         self.valves = self.Valves()
-        self.id = "LangGraph Agent (Stream)"
-        self.name = "LangGraph Agent (Stream)"
+        self.id = "LangGraph Agent (Stream) xyx"
+        self.name = "LangGraph Agent (Stream) xyx"
 
     async def on_startup(self):
         print(f"on_startup: {__name__}")

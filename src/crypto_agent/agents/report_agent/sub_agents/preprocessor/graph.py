@@ -1,24 +1,119 @@
-from langgraph.graph import StateGraph, END
-from ...state import ReportState
-from . import tools
+from typing import TypedDict, Annotated
+import os,json
+import logging
+from dotenv import load_dotenv
+import os
+from langgraph.constants import END
+from langgraph.graph import StateGraph, add_messages
+# from langchain.agents import create_agent
+from langchain_openai import ChatOpenAI
 
-def node_process(state: ReportState) -> dict:
-    print("\n[Agent 1: Preprocessor] 开始处理...")
-    raw = tools.parse_docs(state.get("uploaded_files", []))
-    #validated = tools.validate_info(raw)
-    result = {
-        "系统名称": "数字资源一本账管理平台",
-        "身份鉴别(机房)": "德州市公安局数据中心机房通过指纹识别技术对进入机房的人进行身份鉴别，未采用密码技术，无法保证德州市公安局数据中心机房进入人员身份的真实性。",
-        "电子门禁记录数据存储完整性": "德州市公安局数据中心机房未采用密码技术对电子门禁记录进行完整性保护",
-        "视频监控记录数据存储完整性": "德州市公安局数据中心机房未采用密码技术对视频监控记录进行完整性保护",
-        "身份鉴别(平台访问)": "用户在新一代公安信息网通过HTTPS协议访问数字资源一本账管理平台，通过国密浏览器，采用HTTPS协议，在握手环节实现客户端对服务端的基于 SM2 数字证书的身份鉴别",
-        "通信数据完整性和机密性": "用户在新一代公安信息网通过HTTPS协议访问数字资源一本账管理平台，通过国密浏览器，采用HTTPS 协议，协商使用 SM3和 SM4算法实现重要数据传输的完整性和机密性保护"
+from langchain_core.messages import SystemMessage,HumanMessage,AIMessage
+from crypto_agent.agents.report_agent.state import ReportState
+load_dotenv()
+
+model = ChatOpenAI(
+        model="qwen-max",
+        base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+        api_key="sk-a628de6cb26f4fc08f173b87702c9009",
+        temperature=0,
+        openai_api_key=None
+    )
+
+
+def parse_user_info(state: ReportState):
+    print("解析用户信息为JSON：当前状态：", state)
+    user_message = state["messages"][-1].content
+    ret = model.invoke(
+        [
+            SystemMessage(
+                content=f'你是一个密码测评信息抽取专家，用户将提供给你被测系统的相关信息，请从用户提供的信息中提取是否存在规定的信息：{state["key_info"].keys()}，如果存在，则输出key, value的JSON(直接输出花括号，不要以Markdown格式的JSON输出)，如果不存在，则输出空JSON'),
+            HumanMessage(content=user_message)
+        ],
+        config={"callbacks": []},
+    )
+    print("信息抽取结果：", ret.content)
+    cleaned_content = ret.content.replace("```json", "").replace("```", "").strip()
+    try:
+        ret_message = json.loads(cleaned_content)
+    except:
+        print("json解析出错，使用默认值")
+        ret_message = {}
+    for key, val in ret_message.items():
+        if key in state["key_info"] and state["key_info"][key] is None:
+            state["key_info"][key] = val
+    return {"key_info": state["key_info"]}
+def update_state(state: ReportState):
+    return {"info_end": True}
+def ask_user(state: ReportState):
+    print("询问用户")
+    need_ask = []
+    for key, val in state["key_info"].items():
+        if val is None:
+            need_ask.append(key)
+    print("need_ask", need_ask)
+    ret_ask = model.invoke(
+        [
+            SystemMessage(content=f'你是一个密码测评信息检查专家。作为密码应用安全性评估的前置校验工作，你的任务是对用户提供的被测系统信息中没有提及的必须内容进行追问，要求用户提供相关空缺信息以支撑后续密码测评。用户目前还有以下信息没有提供，请你向用户咨询索要信息：{need_ask};请你以最小问题收集用户的信息，不要输出多余的信息'),
+        ]
+    )
+    return {"messages": state["messages"] + [ret_ask] }
+def check_key_info(state: ReportState):
+    for key,val in state["key_info"].items():
+        if val is None:
+            return "ask_user"
+    print("结束")
+    return "update_state"
+def init_node(state: ReportState):
+    state["key_info"] = {
+        "系统名称": None,
+        "部署环境": None,
+        "主要功能": None,
+        "网络结构": None,
+        "服务器部署": None,
+        "安全区域": None,
+        "是否有物理环境、外部接入、数据存储": None,
+		"是否有密码技术进行物理访问身份鉴别": None,
+		"是否有电子门禁，电子门禁的类型和关键技术":None,
+		"是否有视频监控记录，视频记录完整性": None,
+		"电子门禁和视频监控系统的后台存储日志，是否通过密码技术（如摘要、签名）防止被篡改": None,
+		"网络拓扑图中，哪些边界部署了VPN或加密网关"
+		"对外部设备接入内部网络，是否有证书认证或其他密码身份鉴别手段": None,
+		"防火墙或网关的访问控制策略列表是否做了完整性保护": None,
+		"服务器、数据库、网络设备登录时，是否采用了双因子认证": None,
+		"设备远程管理（SSH、HTTPS等）使用的协议版本及加密算法": None,
+		"系统日志、安全标记、重要可执行程序（如内核文件、关键服务）是否定期生成哈希值或签名以检测完整性": None,
+		"业务系统登录页面的身份鉴别机制（是否使用UKey、数字证书、国密SSL协议等）": None,
+		"应用层权限表（ACL）和安全标记是否进行了防篡改保护": None,
+		"数据在互联网或内网传输时，采用何种加密协议": None,
+		"数据库中敏感字段（或文件系统）是否加密，存储在什么介质上": None,
+		"重要数据存储和传输时，是否附带了MAC（消息鉴别码）或电子签名": None,
+		"业务流程中是否涉及电子签名、电子印章或时间戳": None,
+		"系统使用了哪些密码产品，是否具备《商用密码产品认证证书》": None,
+		"密钥管理制度": None,
+		"是否有专门的密钥管理规程文档": None,
+		"全套密码安全管理制度": None,
     }
-    return {"key_info": result}
+    state["info_end"] = False
+    return state
+builder = StateGraph(ReportState)
+builder.add_node("init_node", init_node)
+builder.add_node("parse_user_info", parse_user_info)
+builder.add_node("ask_user", ask_user)
+builder.add_node("update_state", update_state)
 
-workflow = StateGraph(ReportState)
-workflow.add_node("process", node_process)
-workflow.set_entry_point("process")
-workflow.add_edge("process", END)
+builder.set_entry_point("init_node")
+builder.add_edge("init_node", "parse_user_info")
+builder.add_conditional_edges("parse_user_info", check_key_info)
+builder.add_edge("update_state", END)
 
-agent = workflow.compile()
+agent = builder.compile(name="文档处理智能体，用于解析文档；如果用户咨询密评信息是否完善或者提供密评信息进行密评任务，则必须路由到此")
+
+capabilities = {"research"}
+if __name__ == "__main__":
+    mess = input("输入内容：")
+    state = {
+        "messages": [HumanMessage(content=mess)],
+        # "key_info": key_info  # 初始时，所有字段为None
+    }
+    agent.invoke(state)

@@ -32,4 +32,6 @@ class ReportState(TypedDict):
     final_report_path: str          # 终稿路径
     final_message: str              # 最终回复文本
 
+    info_end: bool
+
 

@@ -42,9 +42,9 @@ def ask_user_node(state: ReportState) -> dict:
 # --- 路由逻辑 ---
 def route_after_preprocess(state: ReportState) -> str:
     """预处理后的条件判断"""
-    info = state.get("key_info", {})
     # 如果信息完整 -> 进入规划
-    if info.get("is_complete", True):
+    print("info_end-----", state.get("info_end"))
+    if state.get("info_end", True):
         return "planner"
     # 否则 -> 询问用户
     return "ask_user"
