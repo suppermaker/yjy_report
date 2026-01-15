@@ -10,6 +10,7 @@ from langchain_openai import ChatOpenAI
 
 from langchain_core.messages import SystemMessage,HumanMessage,AIMessage
 from crypto_agent.agents.report_agent.state import ReportState
+from crypto_agent.agents.report_agent.sub_agents.preprocessor.prompts import ask_prompt
 load_dotenv()
 
 model = ChatOpenAI(
@@ -54,7 +55,8 @@ def ask_user(state: ReportState):
     print("need_ask", need_ask)
     ret_ask = model.invoke(
         [
-            SystemMessage(content=f'你是一个密码测评信息检查专家。作为密码应用安全性评估的前置校验工作，你的任务是对用户提供的被测系统信息中没有提及的必须内容进行追问，要求用户提供相关空缺信息以支撑后续密码测评。用户目前还有以下信息没有提供，请你向用户咨询索要信息：{need_ask};请你以最小问题收集用户的信息，不要输出多余的信息'),
+            SystemMessage(content=ask_prompt),
+            HumanMessage(content=f"""[need_ask]:{need_ask}""")
         ]
     )
     return {"messages": state["messages"] + [ret_ask] }
@@ -111,9 +113,11 @@ agent = builder.compile(name="文档处理智能体，用于解析文档；如�
 
 capabilities = {"research"}
 if __name__ == "__main__":
-    mess = input("输入内容：")
-    state = {
-        "messages": [HumanMessage(content=mess)],
-        # "key_info": key_info  # 初始时，所有字段为None
-    }
-    agent.invoke(state)
+    # mess = input("输入内容：")
+    # state = {
+    #     "messages": [HumanMessage(content=mess)],
+    #     # "key_info": key_info  # 初始时，所有字段为None
+    # }
+    # agent.invoke(state)
+    from IPython.display import Image, display
+    display(Image(agent.get_graph().draw_mermaid_png()))
