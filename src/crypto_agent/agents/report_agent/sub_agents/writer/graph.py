@@ -64,7 +64,7 @@ def node_write(state: ReportState) -> dict:
             
             try:
                 print(f"[Writer] 生成 {chap_id} ...")
-                response = llm.invoke(messages)
+                response = llm.invoke(messages,config={"callbacks":[]})
                 
                 # C. 清洗数据
                 parsed_data = tools.parse_llm_json_output(response.content)
