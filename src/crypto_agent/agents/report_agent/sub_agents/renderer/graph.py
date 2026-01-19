@@ -14,6 +14,8 @@ from docxtpl import DocxTemplate, InlineImage
 from langchain_core.messages import AIMessage
 from langgraph.graph import StateGraph, END
 from crypto_agent.agents.report_agent.state import ReportState
+from jinja2.exceptions import TemplateSyntaxError 
+
 
 def process_images_in_context(doc, context):
     """
@@ -123,7 +125,43 @@ def node_render(state: ReportState) -> dict:
     # 5. 执行渲染
     # -------------------------------------------------------
     try:
+<<<<<<< HEAD
         # print(f"DEBUG: 渲染数据 Keys: {list(render_context.keys())}")
+=======
+        print(f"DEBUG: 使用模板: {template_path}")
+        print(f"DEBUG: 渲染数据 Keys: {list(render_context.keys())}")
+
+        # --- [Debug] XML 标签完整性检查 ---
+        # 防止 Word 自动格式化把 {{ key }} 或 {% for %} 切碎
+        try:
+            with zipfile.ZipFile(template_path, 'r') as z:
+                xml_content = z.read('word/document.xml').decode('utf-8')
+                
+                # 简单检查数据中的第一个 Key 是否存在于 XML 中
+                if render_context:
+                    for i in range(len(render_context)):
+                        pass  # Placeholder for future logic
+                        first_key = list(render_context.keys())[i]
+                        # 也可以指定检查特定的复杂标签，如 "table_1.rooms"
+                        check_target = first_key 
+                    
+                        if check_target in xml_content:
+                            print(f"✅ XML 预检通过: 发现标签 '{check_target}'")
+                        else:
+                            print(f"⚠️ XML 预检警告: 未在模板 XML 中找到 '{check_target}'。")
+                            print("   -> 可能是 Word 将标签切分了 (例如: { { key } })，渲染可能会失败或不显示。")
+                        
+                            # 尝试打印 'for' 循环附近的上下文帮助排查
+                            matches = re.findall(r'.{0,20}for.{0,50}', xml_content)
+                            if matches:
+                                print(f"   XML片段示例: ...{matches}...")
+        except Exception as e_xml:
+            print(f"⚠️ XML 检查跳过: {e_xml}")
+        # ----------------------------------
+
+        # 加载模板并渲染
+        doc = DocxTemplate(template_path)
+>>>>>>> 050d3f5b88d4ac44fe10f8ab1958affb009f6087
         
         # 此时 render_context 中的 'img' 已经是对象了，可以直接渲染
         doc.render(render_context)
@@ -143,9 +181,29 @@ def node_render(state: ReportState) -> dict:
         }
 
     except Exception as e:
+<<<<<<< HEAD
         error_details = traceback.format_exc()
         print(f"❌ 渲染过程发生异常:\n{error_details}")
         return {"messages": [AIMessage(content=f"❌ **报告生成失败**\n错误: `{str(e)}`")]}
+=======
+        # 🔴 修复 1: 定义 error_msg，否则这里会报 UnboundLocalError
+        error_info = str(e) # 获取错误信息的字符串表示
+        error_msg = f"❌ [严重错误] 报告渲染失败\n错误信息: {error_info}"
+        
+        print(f"\n❌ [捕获异常] {type(e).__name__}")
+        
+        # 🔴 修复 2: 安全地访问 lineno (只有 TemplateSyntaxError 才有 lineno)
+        if isinstance(e, TemplateSyntaxError):
+            print(f"👉 Jinja2 语法错误行号: {e.lineno}")
+            error_msg += f"\nXML 报错行号: {e.lineno}"
+            error_msg += "\n(提示: 请检查 Word 模板中是否有拼写检查分割了标签，如 '{ %' 或 '% }')"
+        
+        # 打印完整堆栈方便调试
+        traceback.print_exc()
+
+        # 返回包含错误信息的 AIMessage
+        return {"messages": [AIMessage(content=error_msg)]}
+>>>>>>> 050d3f5b88d4ac44fe10f8ab1958affb009f6087
 
 workflow = StateGraph(ReportState)
 workflow.add_node("rendering", node_render)
