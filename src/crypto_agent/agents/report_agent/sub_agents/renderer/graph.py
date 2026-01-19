@@ -125,9 +125,6 @@ def node_render(state: ReportState) -> dict:
     # 5. 执行渲染
     # -------------------------------------------------------
     try:
-<<<<<<< HEAD
-        # print(f"DEBUG: 渲染数据 Keys: {list(render_context.keys())}")
-=======
         print(f"DEBUG: 使用模板: {template_path}")
         print(f"DEBUG: 渲染数据 Keys: {list(render_context.keys())}")
 
@@ -161,7 +158,6 @@ def node_render(state: ReportState) -> dict:
 
         # 加载模板并渲染
         doc = DocxTemplate(template_path)
->>>>>>> 050d3f5b88d4ac44fe10f8ab1958affb009f6087
         
         # 此时 render_context 中的 'img' 已经是对象了，可以直接渲染
         doc.render(render_context)
@@ -181,11 +177,6 @@ def node_render(state: ReportState) -> dict:
         }
 
     except Exception as e:
-<<<<<<< HEAD
-        error_details = traceback.format_exc()
-        print(f"❌ 渲染过程发生异常:\n{error_details}")
-        return {"messages": [AIMessage(content=f"❌ **报告生成失败**\n错误: `{str(e)}`")]}
-=======
         # 🔴 修复 1: 定义 error_msg，否则这里会报 UnboundLocalError
         error_info = str(e) # 获取错误信息的字符串表示
         error_msg = f"❌ [严重错误] 报告渲染失败\n错误信息: {error_info}"
@@ -203,7 +194,6 @@ def node_render(state: ReportState) -> dict:
 
         # 返回包含错误信息的 AIMessage
         return {"messages": [AIMessage(content=error_msg)]}
->>>>>>> 050d3f5b88d4ac44fe10f8ab1958affb009f6087
 
 workflow = StateGraph(ReportState)
 workflow.add_node("rendering", node_render)
