@@ -72,7 +72,7 @@ def node_write(state: ReportState) -> dict:
                 print(f"[Writer] 生成 {chap_id} {suffix} ...")
                 
                 # 调用 LLM
-                response = llm.invoke(messages)
+                response = llm.invoke(messages,config={"callbacks":[]})
                 
                 # C. 清洗数据
                 parsed_data = tools.parse_llm_json_output(response.content)
@@ -98,10 +98,7 @@ def node_write(state: ReportState) -> dict:
     generated_content=generated_content_map
     print("=====================================")
     print(generated_content)
-    return {
-        "generated_content": generated_content_map,
-        "messages": [AIMessage(content=" ")] 
-    }
+    return {"generated_content": generated_content_map}
 
 # --- 构建图 ---
 workflow = StateGraph(ReportState)
