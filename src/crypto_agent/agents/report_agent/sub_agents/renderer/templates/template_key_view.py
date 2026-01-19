@@ -5,7 +5,7 @@ import os
 # 配置你的路径
 TEMPLATE_PATH = "./report_template.docx"
 # 搜索关键词（只要是那个表格里有的词就行）
-SEARCH_TERM = "var_4_1_2_1_table_1"
+SEARCH_TERM = "var_4_2_1_1_table_1"
 
 def dump_raw_table_xml(docx_path, keyword):
     if not os.path.exists(docx_path):
