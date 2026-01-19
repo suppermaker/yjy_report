@@ -9,6 +9,8 @@ from langchain_core.messages import AIMessage
 # 1. 导入 LangGraph 组件
 from langgraph.graph import StateGraph, END
 from crypto_agent.agents.report_agent.state import ReportState
+from jinja2.exceptions import TemplateSyntaxError 
+
 
 def node_render(state: ReportState) -> dict:
     """
@@ -89,20 +91,22 @@ def node_render(state: ReportState) -> dict:
                 
                 # 简单检查数据中的第一个 Key 是否存在于 XML 中
                 if render_context:
-                    first_key = list(render_context.keys())[0]
-                    # 也可以指定检查特定的复杂标签，如 "table_1.rooms"
-                    check_target = first_key 
+                    for i in range(len(render_context)):
+                        pass  # Placeholder for future logic
+                        first_key = list(render_context.keys())[i]
+                        # 也可以指定检查特定的复杂标签，如 "table_1.rooms"
+                        check_target = first_key 
                     
-                    if check_target in xml_content:
-                        print(f"✅ XML 预检通过: 发现标签 '{check_target}'")
-                    else:
-                        print(f"⚠️ XML 预检警告: 未在模板 XML 中找到 '{check_target}'。")
-                        print("   -> 可能是 Word 将标签切分了 (例如: { { key } })，渲染可能会失败或不显示。")
+                        if check_target in xml_content:
+                            print(f"✅ XML 预检通过: 发现标签 '{check_target}'")
+                        else:
+                            print(f"⚠️ XML 预检警告: 未在模板 XML 中找到 '{check_target}'。")
+                            print("   -> 可能是 Word 将标签切分了 (例如: { { key } })，渲染可能会失败或不显示。")
                         
-                        # 尝试打印 'for' 循环附近的上下文帮助排查
-                        matches = re.findall(r'.{0,20}for.{0,50}', xml_content)
-                        if matches:
-                            print(f"   XML片段示例: ...{matches[0]}...")
+                            # 尝试打印 'for' 循环附近的上下文帮助排查
+                            matches = re.findall(r'.{0,20}for.{0,50}', xml_content)
+                            if matches:
+                                print(f"   XML片段示例: ...{matches}...")
         except Exception as e_xml:
             print(f"⚠️ XML 检查跳过: {e_xml}")
         # ----------------------------------
@@ -133,14 +137,23 @@ def node_render(state: ReportState) -> dict:
         }
 
     except Exception as e:
-        error_details = traceback.format_exc()
-        print(f"❌ 渲染过程发生异常:\n{error_details}")
+        # 🔴 修复 1: 定义 error_msg，否则这里会报 UnboundLocalError
+        error_info = str(e) # 获取错误信息的字符串表示
+        error_msg = f"❌ [严重错误] 报告渲染失败\n错误信息: {error_info}"
         
-        failure_msg = f"❌ **报告生成失败**\n\n错误信息: `{str(e)}`\n请检查后台日志获取详细堆栈。"
+        print(f"\n❌ [捕获异常] {type(e).__name__}")
         
-        return {
-            "messages": [AIMessage(content=failure_msg)]
-        }
+        # 🔴 修复 2: 安全地访问 lineno (只有 TemplateSyntaxError 才有 lineno)
+        if isinstance(e, TemplateSyntaxError):
+            print(f"👉 Jinja2 语法错误行号: {e.lineno}")
+            error_msg += f"\nXML 报错行号: {e.lineno}"
+            error_msg += "\n(提示: 请检查 Word 模板中是否有拼写检查分割了标签，如 '{ %' 或 '% }')"
+        
+        # 打印完整堆栈方便调试
+        traceback.print_exc()
+
+        # 返回包含错误信息的 AIMessage
+        return {"messages": [AIMessage(content=error_msg)]}
 
 workflow = StateGraph(ReportState)
 
