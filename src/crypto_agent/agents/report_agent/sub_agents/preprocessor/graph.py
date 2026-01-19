@@ -1,5 +1,5 @@
 from typing import TypedDict, Annotated
-import os,json
+import os,json,re
 import logging
 from dotenv import load_dotenv
 import os
@@ -12,7 +12,11 @@ from langchain_core.messages import SystemMessage,HumanMessage,AIMessage
 from crypto_agent.agents.report_agent.state import ReportState
 from crypto_agent.agents.report_agent.sub_agents.preprocessor.prompts import ask_prompt
 load_dotenv()
-
+# openwebui上下文注入的模式匹配
+_OPENWEBUI_PATTERN = re.compile(
+    r"<openwebui_files>\s*(.*?)\s*</openwebui_files>",
+    re.DOTALL | re.IGNORECASE
+)
 model = ChatOpenAI(
         model="qwen-max",
         base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
@@ -20,7 +24,34 @@ model = ChatOpenAI(
         temperature=0,
         openai_api_key=None
     )
+def static_get_files(message: SystemMessage) -> dict[str, any]:
+    content = message.content
+    if not isinstance(content, str) or not content:
+        raise ValueError("SystemMessage.content为空或不是字符串，无法解析openwebui_files。")
 
+    m = _OPENWEBUI_PATTERN.search(content)
+    if not m:
+        raise ValueError("未找到<openwebui_files>...</openwebui_files> 块。")
+
+    json_text = m.group(1).strip()
+    try:
+        return json.loads(json_text)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"openwebui_files JSON解析失败: {e}") from e
+
+def get_files(state: ReportState):
+    print("解析文档列表中...")
+    seen = set()
+    for message in state.get("messages", []):
+        if isinstance(message, SystemMessage):
+            data = static_get_files(message)
+            # 以 file_id 元组作为去重键
+            key = tuple((f.get("type"), f.get("id")) for f in data.get("files", []) if isinstance(f, dict))
+            if key in seen:
+                continue
+            seen.add(key)
+            print(data)
+    print("解析文档列表结束...")
 
 def parse_user_info(state: ReportState):
     print("解析用户信息为JSON：当前状态：", state)
@@ -100,12 +131,15 @@ def init_node(state: ReportState):
     return state
 builder = StateGraph(ReportState)
 builder.add_node("init_node", init_node)
+builder.add_node("get_files", get_files)
 builder.add_node("parse_user_info", parse_user_info)
 builder.add_node("ask_user", ask_user)
 builder.add_node("update_state", update_state)
 
 builder.set_entry_point("init_node")
-builder.add_edge("init_node", "parse_user_info")
+builder.add_edge("init_node", "get_files")
+
+builder.add_edge("get_files", "parse_user_info")
 builder.add_conditional_edges("parse_user_info", check_key_info)
 builder.add_edge("update_state", END)
 
@@ -119,5 +153,6 @@ if __name__ == "__main__":
     #     # "key_info": key_info  # 初始时，所有字段为None
     # }
     # agent.invoke(state)
-    from IPython.display import Image, display
-    display(Image(agent.get_graph().draw_mermaid_png()))
+    # from IPython.display import Image, display
+    # display(Image(agent.get_graph().draw_mermaid_png()))
+    print(agent.get_graph().draw_mermaid())
