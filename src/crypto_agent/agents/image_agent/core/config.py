@@ -13,5 +13,5 @@ if not DASHSCOPE_API_KEY:
 MODEL_CONFIG = {
     'model': 'qwen-vl-max',
     'result_format': 'message',
-    'stream': False  # 如需流式改为 True
+    'stream': True
 }

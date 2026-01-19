@@ -1,4 +1,12 @@
 from typing import Optional
+import base64
+from io import BytesIO
+import pdfplumber  # 假设你的环境有此库（或用 PyMuPDF 替代）
+from openpyxl import load_workbook
+from docx import Document
+from PIL import Image
+import os  # 用于路径处理
+
 
 def extract_image_data_from_message(message_content) -> Optional[str]:
     """
@@ -33,3 +41,5 @@ def extract_image_data_from_message(message_content) -> Optional[str]:
                 return url
 
     return None
+
+
