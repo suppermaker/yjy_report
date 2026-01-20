@@ -6,6 +6,7 @@ import re
 import base64  # 新增
 import io      # 新增
 from pathlib import Path
+import copy
 
 # 新增 Mm 用于指定图片宽度，InlineImage 用于构建图片对象
 from docx.shared import Mm 
@@ -15,45 +16,8 @@ from langchain_core.messages import AIMessage
 from langgraph.graph import StateGraph, END
 from crypto_agent.agents.report_agent.state import ReportState
 from jinja2.exceptions import TemplateSyntaxError 
+from crypto_agent.agents.report_agent.sub_agents.renderer.tools import get_mock_context, process_images_in_context, pre_process_data
 
-
-def process_images_in_context(doc, context):
-    """
-    递归遍历 context 字典/列表，查找键名为 'img' 且值为 Base64 字符串的数据，
-    将其转换为 InlineImage 对象。
-    """
-    if isinstance(context, dict):
-        for key, value in context.items():
-            # 如果 key 是 'img' 且是字符串，尝试转换
-            if key == 'img' and isinstance(value, str) and value.strip():
-                try:
-                    # 1. 处理 Base64 前缀 (如 data:image/png;base64,...)
-                    if "base64," in value:
-                        base64_data = value.split("base64,")[1]
-                    else:
-                        base64_data = value
-                    
-                    # 2. 解码图片
-                    image_data = base64.b64decode(base64_data)
-                    image_stream = io.BytesIO(image_data)
-                    
-                    # 3. 创建 InlineImage 对象
-                    # width=Mm(140) 大约适配 A4 纸默认页边距的宽度，可根据需要调整
-                    img_obj = InlineImage(doc, image_stream, width=Mm(140))
-                    
-                    # 4. 原地替换
-                    context[key] = img_obj
-                    # print(f"DEBUG: 成功转换图片 key: {key}")
-                except Exception as e:
-                    print(f"⚠️ 图片转换失败 (key={key}): {e}")
-            
-            # 递归处理嵌套字典或列表
-            elif isinstance(value, (dict, list)):
-                process_images_in_context(doc, value)
-                
-    elif isinstance(context, list):
-        for item in context:
-            process_images_in_context(doc, item)
 
 def node_render(state: ReportState) -> dict:
     """
@@ -70,24 +34,18 @@ def node_render(state: ReportState) -> dict:
     template_path_str = state.get("template_file")
     if not template_path_str:
         base_dir = Path(__file__).parent
-        template_path = base_dir / "templates" / "report_template.docx"
+        template_path = base_dir / "templates" / "report_template_pic.docx"
     else:
         template_path = Path(template_path_str)
 
     if not template_path.exists():
         return {"messages": [AIMessage(content=f"❌ 错误: 找不到模板文件: {template_path}")]}
 
-    # -------------------------------------------------------
     # 2. 准备数据对象 DocxTemplate (提前初始化)
-    # -------------------------------------------------------
-    # 【重要】必须先创建 doc 对象，因为 InlineImage 需要它作为参数
-    try:
-        doc = DocxTemplate(template_path)
-    except Exception as e:
-        return {"messages": [AIMessage(content=f"❌ 模板加载失败: {e}")]}
-
-    render_context = state.get("generated_content", {})
-    
+    doc = DocxTemplate(template_path)
+    render_context = copy.deepcopy(state.get("generated_content", {}))
+    render_context = {**render_context, **get_mock_context()} 
+    render_context = pre_process_data(render_context)
     if not render_context:
         print("⚠️ 警告: generated_content 为空。")
 
@@ -156,8 +114,6 @@ def node_render(state: ReportState) -> dict:
             print(f"⚠️ XML 检查跳过: {e_xml}")
         # ----------------------------------
 
-        # 加载模板并渲染
-        doc = DocxTemplate(template_path)
         
         # 此时 render_context 中的 'img' 已经是对象了，可以直接渲染
         doc.render(render_context)
