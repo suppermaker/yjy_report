@@ -189,3 +189,4 @@ wandb/
 
 *.db.lock
 backend/me/
+src/crypto_agent/agents/image_agent/nodes/sessions_data

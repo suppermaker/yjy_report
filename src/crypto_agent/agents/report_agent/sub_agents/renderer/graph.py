@@ -7,7 +7,7 @@ import base64  # 新增
 import io      # 新增
 from pathlib import Path
 import copy
-
+import json
 # 新增 Mm 用于指定图片宽度，InlineImage 用于构建图片对象
 from docx.shared import Mm 
 from docxtpl import DocxTemplate, InlineImage 
@@ -16,6 +16,7 @@ from langchain_core.messages import AIMessage
 from langgraph.graph import StateGraph, END
 from crypto_agent.agents.report_agent.state import ReportState
 from jinja2.exceptions import TemplateSyntaxError 
+from langchain_core.runnables import RunnableConfig
 from crypto_agent.agents.report_agent.sub_agents.renderer.tools import get_mock_context, process_images_in_context, pre_process_data
 
 
@@ -29,7 +30,7 @@ def node_render(state: ReportState) -> dict:
     print("\n[Agent 4: Renderer] 开始渲染文档...")
 
     # -------------------------------------------------------
-    # 1. 准备路径
+    # 1. 准备模板路径
     # -------------------------------------------------------
     template_path_str = state.get("template_file")
     if not template_path_str:
@@ -50,10 +51,23 @@ def node_render(state: ReportState) -> dict:
         print("⚠️ 警告: generated_content 为空。")
 
     # -------------------------------------------------------
-    # 3. 处理 Base64 图片
+    # 3. 获取 thread_id 并加载图片数据，处理 Base64 图片
     # -------------------------------------------------------
-    # 你的模板是 {% for item in var_A_1_images %}{{ item.img }}...
-    # 这里会自动把 render_context['var_A_1_images'][i]['img'] 的字符串变成图片对象
+    #thread_id = config.get("configurable", {}).get("thread_id", "default_user")
+    # image_json_path = get_session_file_path(thread_id)
+    image_json_path = "/home/xidian/yangkaiwen/CryptoAgent/src/crypto_agent/agents/image_agent/nodes/sessions_data/default_user.json"
+    saved_images_data = {}
+    if os.path.exists(image_json_path):
+        try:
+            with open(image_json_path, "r", encoding="utf-8") as f:
+                saved_images_data = json.load(f)
+                render_context = {**render_context, **saved_images_data}
+            print(f"📸 已加载图片数据: {image_json_path}")
+        except Exception as e:
+            print(f"⚠️ 图片数据加载失败: {e}")
+    else:
+        print(f"⚠️ 未找到图片数据文件: {image_json_path}")
+
     try:
         print("DEBUG:正在处理上下文中的 Base64 图片...")
         process_images_in_context(doc, render_context)
