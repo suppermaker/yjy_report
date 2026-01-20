@@ -3,29 +3,49 @@ import json
 import dashscope
 from .config import DASHSCOPE_API_KEY, MODEL_CONFIG
 
+# --- 1. 定义新的分类体系 ---
+# 键是模型输出的 category_code，值是对应的 State 变量名
+SECTION_MAPPING = {
+    # 核心图表
+    "topology": "var_2_2_images",  # 2.2 网络拓扑图
+    "tool_access": "var_3_2_3_images",  # 3.2.3 测评工具接入点
 
-# 密评报告图片分类映射表
-CRYPTO_IMAGE_TYPES = {
-    "topology": "2. 网络和通信安全 - 网络拓扑图",
-    "device_photo": "1. 物理和环境安全 - 设备现场照",
-    "config_screenshot": "3. 设备和计算安全 - 配置截图",
-    "admin_interface": "4. 应用和数据安全 - 管理后台截图",
-    "document_scan": "0. 制度与文档扫描件",
-    "other": "99. 附件材料"
+    # 附录 A: 物理环境与资产
+    "A_1": "var_A_1_images",  # 物理门禁/机房环境
+    "A_2": "var_A_2_images",  # 视频监控/防盗报警
+    "A_3": "var_A_3_images",  # 灭火设备/温湿度控制
+    "A_4": "var_A_4_images",  # 电力供应/UPS
+    "A_5": "var_A_5_images",  # 电磁屏蔽
+    "A_6": "var_A_6_images",  # 资产标签/设备列表
+    "A_7": "var_A_7_images",  # 介质管理
+    "A_8": "var_A_8_images",  # 线路铺设/配线架
+
+    # 附录 B: 管理制度与人员
+    "B_1": "var_B_1_images",  # 人员管理/访客记录
+    "B_2": "var_B_2_images",  # 培训记录/考核试卷
+    "B_3": "var_B_3_images",  # 建设管理/合同/方案
+    "B_4": "var_B_4_images",  # 运维管理记录
+    "B_5": "var_B_5_images",  # 应急预案/演练记录
+
+    # 兜底
+    "other": "var_attachments_images"
 }
 
-# 密评专家系统提示词
+# --- 2. 优化提示词 ---
 SYSTEM_PROMPT = """
-你是一个商用密码应用安全性评估的文档整理专员。
-你的任务是：
-1. 分析图片内容。
-2. **分类**：判断该图片属于密评报告的哪个部分（如：网络拓扑、物理设备、配置截图）。
-3. **提取**：提取图片中的关键信息（设备型号、IP地址、加密算法名称）。
+你是一个商用密码应用安全性评估(密评)的专家助手。
+请分析图片内容，并将其归类到准确的密评报告章节中。
+
+请根据以下规则进行分类（返回对应的代码）：
+- 'topology': 网络拓扑图、系统结构图 (对应 2-2章节)
+- 'tool_access': 测评工具接入点、探针接入位置示意图 (对应 3-2-3章节)
+- 'A_1' 到 'A_8': 附录A 物理环境（A_1机房/门禁, A_2监控, A_3消防/空调, A_4电力/UPS, A_6设备标签等）
+- 'B_1' 到 'B_5': 附录B 管理制度（B_1人员访客, B_2培训, B_3建设文档, B_4运维记录, B_5应急演练）
+- 'other': 无法识别或不属于上述分类
 """
 
 
 def format_image_data(raw_base64: str) -> str:
-    """清洗数据，确保包含 data URI scheme"""
     if raw_base64.startswith("data:image"):
         return raw_base64
     return f"data:image/jpeg;base64,{raw_base64}"
@@ -33,48 +53,27 @@ def format_image_data(raw_base64: str) -> str:
 
 def call_qwen_vl(base64_str: str) -> dict:
     """
-    调用千问 VL 模型，返回结构化字典 (JSON)
-    修复了 'multiple values for keyword argument stream' 的问题
+    调用模型，返回结构化分类结果
     """
     try:
         dashscope.api_key = DASHSCOPE_API_KEY
         img_uri = format_image_data(base64_str)
 
-        # 构造提示词，强制要求 JSON 结构
         prompt_text = (
-            f"请分析这张图片并返回JSON格式数据。\n"
-            f"可选类别代码(category_code): {list(CRYPTO_IMAGE_TYPES.keys())}\n"
-            f"请严格遵守以下JSON结构返回，不要包含Markdown标记:\n"
-            f"{{ \n"
-            f"  'category_code': '上述类别代码之一', \n"
-            f"  'description': '图片内容的详细技术描述', \n"
-            f"  'extracted_text': '图片中可见的关键文字/IP/配置项', \n"
-            f"  'risk_tags': ['风险标签1', '风险标签2'] \n"
-            f"}}"
+            f"请分析图片并返回JSON。\n"
+            f"可选代码: {list(SECTION_MAPPING.keys())}\n"
+            f"JSON结构: {{ 'category_code': '代码', 'description': '简短描述(用于图注)', 'extracted_text': '关键文字' }}"
         )
 
         messages = [
-            {
-                "role": "system",
-                "content": [{"text": SYSTEM_PROMPT}]
-            },
-            {
-                "role": "user",
-                "content": [
-                    {"image": img_uri},
-                    {"text": prompt_text}
-                ]
-            }
+            {"role": "system", "content": [{"text": SYSTEM_PROMPT}]},
+            {"role": "user", "content": [{"image": img_uri}, {"text": prompt_text}]}
         ]
 
-        # 1. 复制一份配置，避免修改全局变量
+        # 复制配置并移除 stream
         call_params = MODEL_CONFIG.copy()
-
-        # 2. 移除可能导致冲突的 stream 参数（如果有）
         call_params.pop('stream', None)
 
-        # 3. 显式设置为 False，确保返回的是单个响应对象而非生成器
-        # 这样就不需要使用 for 循环来处理 response 了
         response = dashscope.MultiModalConversation.call(
             messages=messages,
             stream=False,
@@ -82,31 +81,24 @@ def call_qwen_vl(base64_str: str) -> dict:
         )
 
         if response.status_code == HTTPStatus.OK:
-            content_list = response.output.choices[0].message.content
-            # 提取文本内容
-            if isinstance(content_list, list):
-                raw_text = "".join(item.get("text", "") for item in content_list if "text" in item)
-            else:
-                raw_text = str(content_list)
-
-            # 清洗 Markdown 标记
+            content = response.output.choices[0].message.content
+            raw_text = content[0]['text'] if isinstance(content, list) else str(content)
             clean_json = raw_text.replace("```json", "").replace("```", "").strip()
 
             try:
                 data = json.loads(clean_json)
-                # 增强数据：自动补全人类可读的章节名称
-                data['report_section'] = CRYPTO_IMAGE_TYPES.get(data.get('category_code'), "99. 待人工分类")
+                code = data.get('category_code', 'other')
+                # 核心步骤：直接返回映射后的变量名
+                data['target_variable'] = SECTION_MAPPING.get(code, "var_attachments_images")
                 return data
             except json.JSONDecodeError:
                 return {
-                    "category_code": "other",
-                    "description": raw_text,
-                    "extracted_text": "",
-                    "risk_tags": [],
-                    "report_section": "99. 待人工分类 (解析JSON失败)"
+                    "target_variable": "var_attachments_images",
+                    "description": "解析失败的图片",
+                    "extracted_text": raw_text
                 }
         else:
-            return {"error": f"API Error: {response.code} - {response.message}"}
+            return {"error": f"API Error: {response.code}"}
 
     except Exception as e:
         return {"error": f"Exception: {str(e)}"}

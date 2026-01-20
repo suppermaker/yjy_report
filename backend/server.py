@@ -8,6 +8,7 @@ from langchain_core.messages import (
     message_chunk_to_message, ToolMessage
 )
 from langgraph.graph import add_messages
+from typing import List, Optional, Any
 
 load_dotenv()
 
@@ -20,13 +21,22 @@ app = FastAPI(
 
 class State(TypedDict):
     messages: Annotated[list, add_messages]
-
+    chat_id: Optional[str] = None
 @app.post("/openwebui-pipelines/api/stream")
 async def stream(inputs:State):
+    thread_id = inputs.get("chat_id") or "default_thread"
+    config = {
+        "configurable": {
+            "thread_id": thread_id
+        },
+        "recursion_limit": 60
+    }
+    print("thread_id:  " + thread_id)
+    graph_input = {"messages": inputs.get("messages")}
     async def event_stream():
         # try:
-        print(f"\nReceived inputs: {inputs}\n")
-        async for event in graph.astream(input=inputs, stream_mode="messages", subgraphs=True, config={"recursion_limit": 60}):
+        print(f"\nReceived inputs: {graph_input}\n")
+        async for event in graph.astream(input=graph_input, stream_mode="messages", subgraphs=True, config=config):
             # print(f"\nReceived event: {event}\n")
             # get first element of tuple
             message = message_chunk_to_message(event[1][0])

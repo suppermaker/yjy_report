@@ -1,45 +1,40 @@
-from typing import Optional
-import base64
-from io import BytesIO
-import pdfplumber  # 假设你的环境有此库（或用 PyMuPDF 替代）
-from openpyxl import load_workbook
-from docx import Document
-from PIL import Image
-import os  # 用于路径处理
+from typing import Optional, List, Dict, Any
 
 
-def extract_image_data_from_message(message_content) -> Optional[str]:
+def extract_all_images_from_message(message_content) -> List[str]:
     """
-    从消息内容中提取图片Base64数据
+    从消息内容中提取所有图片的Base64数据列表
     """
+    images = []
+
     if not message_content:
-        return None
+        return images
 
-    # 处理列表格式 (OpenWebUI标准格式)
+    # 1. 处理列表格式 (OpenWebUI/OpenAI 标准格式)
     if isinstance(message_content, list):
         for item in message_content:
             if isinstance(item, dict):
+                # case 1: type: image_url
                 if item.get('type') == 'image_url':
                     url = item.get('image_url', {}).get('url', '')
                     if url and url.startswith('data:image'):
-                        return url
+                        images.append(url)
+                # case 2: direct key 'image'
                 elif 'image' in item:
-                    return item.get('image')
+                    img_data = item.get('image')
+                    if img_data:
+                        images.append(img_data)
 
-    # 处理字符串格式
-    elif isinstance(message_content, str):
-        if message_content.startswith('data:image'):
-            return message_content
-        if len(message_content) > 1000 and not message_content.startswith('data:'):
-            return f'data:image/jpeg;base64,{message_content}'
-
-    # 处理字典格式
+    # 2. 处理字典格式 (单个图片对象)
     elif isinstance(message_content, dict):
         if message_content.get('type') == 'image_url':
             url = message_content.get('image_url', {}).get('url', '')
             if url and url.startswith('data:image'):
-                return url
+                images.append(url)
 
-    return None
+    # 3. 处理纯字符串格式 (通常不建议发长Base64字符串，但为了兼容)
+    elif isinstance(message_content, str):
+        if message_content.startswith('data:image'):
+            images.append(message_content)
 
-
+    return images
