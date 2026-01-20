@@ -102,3 +102,12 @@ def consistency_check(path: str, key_info: dict) -> dict:
         result["passed"] = True
         
     return result # 关键：必须返回字典
+
+def core_check(path: str) -> dict:
+    # 占位函数：核心信息（被测系统、等级）一致性检查
+    result = {
+            "passed": False,
+            "issues": []
+            }
+    result["passed"] = True
+    return result

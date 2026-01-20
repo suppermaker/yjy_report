@@ -1,5 +1,5 @@
 from typing import TypedDict, Annotated
-import os,json,re
+import os,json,re,requests
 import logging
 from dotenv import load_dotenv
 import os
@@ -41,21 +41,37 @@ def static_get_files(message: SystemMessage) -> dict[str, any]:
 
 def get_files(state: ReportState):
     print("解析文档列表中...")
-    seen = set()
+    ret = []
+    # seen = set()
     for message in state.get("messages", []):
         if isinstance(message, SystemMessage):
             data = static_get_files(message)
-            # 以 file_id 元组作为去重键
-            key = tuple((f.get("type"), f.get("id")) for f in data.get("files", []) if isinstance(f, dict))
-            if key in seen:
-                continue
-            seen.add(key)
+            # # 以 file_id 元组作为去重键
+            # key = tuple((f.get("type"), f.get("id")) for f in data.get("files", []) if isinstance(f, dict))
+            # if key in seen:
+            #     continue
+            # seen.add(key)
             print(data)
+    # seen = eval(seen)
+    # return {"file_list": seen}
+    return {"file_list": data}
     print("解析文档列表结束...")
+def vector_files(state: ReportState):
+    print("向量化文件中...")
+    # 通过代理获取用户解析后的文档内容
+    FILE_API = "http://172.18.12.6:8106/get_file_info"
+    file_api_result = requests.get(FILE_API, params = {"ids": [k.get("id") for k in state["file_list"].get("files")]})
+    print(file_api_result.json())
+    # 将正文内容进行向量化存储
 
+    print("向量化结束...") 
+    return {"file_content": file_api_result.json()}
 def parse_user_info(state: ReportState):
     print("解析用户信息为JSON：当前状态：", state)
-    user_message = state["messages"][-1].content
+    text_message = state["messages"][-1].content
+    file_message = state["file_content"]
+    file_text = "\n\n".join((item.get("data") or {}).get("content", "") for item in file_message  if isinstance(item, dict) and (item.get("data") or {}).get("content"))
+    user_message = file_text + "\n" + text_message
     ret = model.invoke(
         [
             SystemMessage(
@@ -135,11 +151,13 @@ builder.add_node("get_files", get_files)
 builder.add_node("parse_user_info", parse_user_info)
 builder.add_node("ask_user", ask_user)
 builder.add_node("update_state", update_state)
+builder.add_node("vector_files", vector_files)
+
 
 builder.set_entry_point("init_node")
 builder.add_edge("init_node", "get_files")
-
-builder.add_edge("get_files", "parse_user_info")
+builder.add_edge("get_files", "vector_files")
+builder.add_edge("vector_files", "parse_user_info")
 builder.add_conditional_edges("parse_user_info", check_key_info)
 builder.add_edge("update_state", END)
 
