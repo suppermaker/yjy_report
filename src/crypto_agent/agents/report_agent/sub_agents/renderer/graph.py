@@ -3,81 +3,84 @@ import datetime
 import zipfile
 import traceback
 import re
+import base64  # 新增
+import io      # 新增
 from pathlib import Path
-from docxtpl import DocxTemplate
+import copy
+
+# 新增 Mm 用于指定图片宽度，InlineImage 用于构建图片对象
+from docx.shared import Mm 
+from docxtpl import DocxTemplate, InlineImage 
+
 from langchain_core.messages import AIMessage
-# 1. 导入 LangGraph 组件
 from langgraph.graph import StateGraph, END
 from crypto_agent.agents.report_agent.state import ReportState
 from jinja2.exceptions import TemplateSyntaxError 
+from crypto_agent.agents.report_agent.sub_agents.renderer.tools import get_mock_context, process_images_in_context, pre_process_data
 
 
 def node_render(state: ReportState) -> dict:
     """
     渲染节点：
     1. 读取 state["generated_content"] 作为数据源
-    2. 读取 state["template_file"] 作为模板路径
-    3. 生成 Word 文档并保存到指定目录
-    4. 更新 state["report_draft_path"] 和 state["messages"]
+    2. 自动识别并转换 Base64 图片
+    3. 生成 Word 文档
     """
     print("\n[Agent 4: Renderer] 开始渲染文档...")
 
     # -------------------------------------------------------
-    # 1. 准备数据与模板
+    # 1. 准备路径
     # -------------------------------------------------------
-    render_context = state.get("generated_content", {})
-    
-    # 简单的空数据检查
-    if not render_context:
-        print("⚠️ 警告: generated_content 为空，生成的报告可能没有内容。")
-
-    # 获取模板路径
     template_path_str = state.get("template_file")
-    
-    # 如果 State 中没指定模板，使用默认路径
     if not template_path_str:
         base_dir = Path(__file__).parent
-        template_path = base_dir / "templates" / "report_template.docx"
-        print(f"ℹ️ State 中未指定模板，使用默认路径: {template_path}")
+        template_path = base_dir / "templates" / "report_template_pic.docx"
     else:
         template_path = Path(template_path_str)
 
     if not template_path.exists():
-        error_msg = f"❌ 错误: 找不到模板文件: {template_path}"
-        print(error_msg)
-        return {
-            "messages": [AIMessage(content=error_msg)]
-        }
+        return {"messages": [AIMessage(content=f"❌ 错误: 找不到模板文件: {template_path}")]}
+
+    # 2. 准备数据对象 DocxTemplate (提前初始化)
+    doc = DocxTemplate(template_path)
+    render_context = copy.deepcopy(state.get("generated_content", {}))
+    render_context = {**render_context, **get_mock_context()} 
+    render_context = pre_process_data(render_context)
+    if not render_context:
+        print("⚠️ 警告: generated_content 为空。")
 
     # -------------------------------------------------------
-    # 2. 配置输出路径 (服务器/本地 兼容模式)
+    # 3. 处理 Base64 图片
     # -------------------------------------------------------
-    # 目标服务器路径
+    # 你的模板是 {% for item in var_A_1_images %}{{ item.img }}...
+    # 这里会自动把 render_context['var_A_1_images'][i]['img'] 的字符串变成图片对象
+    try:
+        print("DEBUG:正在处理上下文中的 Base64 图片...")
+        process_images_in_context(doc, render_context)
+    except Exception as e:
+        print(f"⚠️ 图片预处理过程出现非致命错误: {e}")
+
+    # -------------------------------------------------------
+    # 4. 配置输出路径
+    # -------------------------------------------------------
     output_base_dir = Path("/home/xidian/open-webui-data/open-webui-static/reports")
-    
-    # Web 下载链接前缀
     web_url_prefix = "/static/reports"
 
-    # 检查输出目录是否存在，不存在则创建；如果无权限则回退到本地临时目录
     try:
         if not output_base_dir.exists():
             output_base_dir.mkdir(parents=True, exist_ok=True)
     except (PermissionError, OSError):
-        # 回退逻辑：使用当前目录下的 output
         output_base_dir = Path("./output_reports")
         output_base_dir.mkdir(parents=True, exist_ok=True)
-        print(f"⚠️ 服务器路径无法访问，已切换输出目录至本地: {output_base_dir}")
-        # 注意：路径变了，Web 下载链接可能失效，这里仅提示
         web_url_prefix = f"file://{output_base_dir.absolute()}"
 
-    # 生成文件名
     timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
     filename = f"Phy_Sec_Report_{timestamp}.docx"
     output_path = output_base_dir / filename
     download_link = f"{web_url_prefix}/{filename}"
 
     # -------------------------------------------------------
-    # 3. 执行渲染与 XML 检查
+    # 5. 执行渲染
     # -------------------------------------------------------
     try:
         print(f"DEBUG: 使用模板: {template_path}")
@@ -111,29 +114,22 @@ def node_render(state: ReportState) -> dict:
             print(f"⚠️ XML 检查跳过: {e_xml}")
         # ----------------------------------
 
-        # 加载模板并渲染
-        doc = DocxTemplate(template_path)
         
-        # 核心渲染步骤
+        # 此时 render_context 中的 'img' 已经是对象了，可以直接渲染
         doc.render(render_context)
         
-        # 保存
         doc.save(output_path)
         print(f"✅ 报告保存成功: {output_path}")
 
-        # 构造成功消息
         success_msg = (
             f"✅ **报告生成完毕**\n\n"
             f"📄 **文件名**: `{filename}`\n"
             f"🔗 [点击此处下载报告]({download_link})"
         )
 
-        # -------------------------------------------------------
-        # 4. 返回状态更新
-        # -------------------------------------------------------
         return {
-            "report_draft_path": str(output_path),  # 更新 draft 路径
-            "messages": [AIMessage(content=success_msg)] # 追加回复
+            "report_draft_path": str(output_path),
+            "messages": [AIMessage(content=success_msg)]
         }
 
     except Exception as e:
@@ -156,17 +152,7 @@ def node_render(state: ReportState) -> dict:
         return {"messages": [AIMessage(content=error_msg)]}
 
 workflow = StateGraph(ReportState)
-
-# 添加节点：名称必须与主图(Report Agent)中调用的名称对应，
-# 但这里作为子图，节点名通常不影响外部，除非有复杂路由
 workflow.add_node("rendering", node_render)
-
-# 设置入口点：一进来就运行 rendering
 workflow.set_entry_point("rendering")
-
-# 设置出口：运行完 rendering 就结束
 workflow.add_edge("rendering", END)
-
-# 编译图，并赋值给 agent 变量
-# 【重要】外部文件 import agent 就是 import 这个变量
 agent = workflow.compile()

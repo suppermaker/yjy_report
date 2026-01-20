@@ -1,6 +1,155 @@
-from typing import Dict
+import base64
+import io
+from docxtpl import InlineImage
+from docx.shared import Mm
+import re
 
-def render_docx(content: Dict, template: str) -> str:
-    print(f"[Tool: DocxRenderer] 渲染数据到Word模板...")
-    # 模拟生成路径
-    return "/workspace/reports/draft_v1.docx"
+def process_images_in_context(doc, context: dict) -> dict:
+    """
+    1. 递归遍历 context。
+    2. 找到键名以 '_images' 结尾的项。
+    3. 假设该项是一个列表，遍历列表中的每个字典。
+    4. 将字典中 key 为 'img' 的 Base64 字符串转换为 InlineImage 对象。
+    """
+    for key, value in context.items():
+        # 1. 判断 Key 是否以 "_images" 结尾，且值是列表 (符合你的 xxx_images 结构)
+        if key.endswith('_images') and isinstance(value, list):
+            for item in value:
+                # 确保 item 是字典，且包含 'img' 键
+                if isinstance(item, dict) and 'img' in item:
+                    _convert_base64_to_image(doc, item, 'img')
+    return context
+
+def _convert_base64_to_image(doc, item_dict, key_name):
+    """辅助函数：执行具体的 Base64 转 InlineImage 逻辑"""
+    base64_val = item_dict.get(key_name)
+    
+    # 校验是否为有效的非空字符串
+    if isinstance(base64_val, str) and base64_val.strip():
+        try:
+            # 处理前缀 data:image/png;base64,
+            if "base64," in base64_val:
+                base64_val = base64_val.split("base64,")[1]
+            
+            # 解码
+            image_data = base64.b64decode(base64_val)
+            image_stream = io.BytesIO(image_data)
+
+            # 创建 InlineImage 对象 (这里宽度设为 100mm，可按需调整)
+            img_obj = InlineImage(doc, image_stream, width=Mm(100))
+            
+            # 【原地修改】将字符串替换为对象
+            item_dict[key_name] = img_obj
+            # print(f"DEBUG: 已转换图片")
+            
+        except Exception as e:
+            print(f"⚠️ 图片转换失败: {e}")
+
+
+
+
+def get_mock_context():
+    # 一个 1x1 像素红色点的 PNG Base64 字符串 (非常短，适合测试)
+    RED_DOT_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
+    # 一个 1x1 像素蓝色点的 PNG Base64 字符串
+    BLUE_DOT_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    return {
+        
+        # # 场景 1: 直接位于根目录下的 images
+        # "var_A_1_images": [
+        #     {
+        #         # 测试带前缀的情况
+        #         "img": f"data:image/png;base64,{RED_DOT_B64}", 
+        #         "txt": "现场照片 A (红色)"
+        #     },
+        #     {
+        #         # 测试不带前缀的情况
+        #         "img": BLUE_DOT_B64, 
+        #         "txt": "现场照片 B (蓝色)"
+        #     }
+        # ],
+    'var_A_1_table_1': 
+        {
+        'identity':
+            {
+                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}], 
+                'score': '0.5'
+            },
+        'access_integrity': {
+                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}], 
+                'score': '0.5'
+            },
+        'surveillance_integrity': {
+            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}], 
+                'score': '0.5'
+        }},
+        # "var_A_2_images": [
+        #     {
+        #         # 测试带前缀的情况
+        #         "img": f"data:image/png;base64,{RED_DOT_B64}", 
+        #         "txt": "现场照片 A (红色)"
+        #     },
+        #     {
+        #         # 测试不带前缀的情况
+        #         "img": BLUE_DOT_B64, 
+        #         "txt": "现场照片 B (蓝色)"
+        #     }
+        # ],
+        'var_A_2_table_1': 
+        {
+        'identity':
+            {
+                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}], 
+                'score': '0.5'
+            },
+        'comm_integrity': {
+                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}], 
+                'score': '0.5'
+            },
+        'data_confidentiality': {
+            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}], 
+            'score': '0.5'
+            },
+        'nac_integrity': {
+            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}], 
+            'score': '0.5'
+            },
+        'access_auth': {
+            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}], 
+            'score': '0.5'
+            }
+        },
+    'var_3_3_2_1_table_1':
+        {
+            'rooms': [{'idx': 1, 'name': '西电', 'v1': {'interview': True, 'doc': False, 'site': False, 'tool': True}, 'v2': '1'}, 
+            {'idx': 1, 'name': '西电', 'v1': {'interview': False, 'doc': True, 'site': True, 'tool': False}, 'v2': '2'}]
+        }
+    }
+
+def pre_process_data(conetxt: dict) -> dict:
+    """
+    通用预处理函数：
+    1. 扫描 context 中所有 key
+    2. 如果 key 以 "table_" 后跟数字结尾 (模拟 table_x)
+    3. 并且内容包含 rooms 列表
+    4. 并且 rooms 里包含 v1 字典
+    -> 则自动生成 c_开头 的符号字段
+    """
+    pattern = re.compile(r'table_\d+$')
+    # 遍历最外层的每一个变量 (例如: var_4_xxx_table_1, var_5_xxx_table_2)
+    for key, value in conetxt.items():
+        if not pattern.search(key):
+            continue  #如果不匹配，直接跳过
+        if 'rooms' not in value or not isinstance(value['rooms'], list):
+            continue
+        if re.search(r'table_\d+$', key):
+            # 遍历 rooms 列表中的每一行数据
+            for room in value['rooms']:
+                # --- 条件3：room 中必须有 v1，且 v1 必须是字典 ---
+                if 'v1' in room and isinstance(room['v1'], dict):
+                    # 动态遍历 v1 里的所有字段 (interview, doc, tool...)
+                    for sub_key, sub_val in room['v1'].items():
+
+                        room['v1'][sub_key] = "☑" if sub_val else "☐"
+    return conetxt
