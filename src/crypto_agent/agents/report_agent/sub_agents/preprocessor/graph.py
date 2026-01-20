@@ -52,24 +52,25 @@ def get_files(state: ReportState):
             #     continue
             # seen.add(key)
             print(data)
-    # seen = eval(seen)
-    # return {"file_list": seen}
-    return {"file_list": data}
-    print("解析文档列表结束...")
+            # seen = eval(seen)
+            # return {"file_list": seen}
+            return {"file_list": data}
+    
 def vector_files(state: ReportState):
     print("向量化文件中...")
     # 通过代理获取用户解析后的文档内容
     FILE_API = "http://172.18.12.6:8106/get_file_info"
-    file_api_result = requests.get(FILE_API, params = {"ids": [k.get("id") for k in state["file_list"].get("files")]})
-    print(file_api_result.json())
-    # 将正文内容进行向量化存储
+    if "file_list" in state:
+        file_api_result = requests.get(FILE_API, params = {"ids": [k.get("id") for k in state["file_list"].get("files")]})
+        print(file_api_result.json())
+        # 将正文内容进行向量化存储
 
-    print("向量化结束...") 
-    return {"file_content": file_api_result.json()}
+        print("向量化结束...") 
+        return {"file_content": file_api_result.json()}
 def parse_user_info(state: ReportState):
-    print("解析用户信息为JSON：当前状态：", state)
+    # print("解析用户信息为JSON：当前状态：", state)
     text_message = state["messages"][-1].content
-    file_message = state["file_content"]
+    file_message = state.get("file_content", [])
     file_text = "\n\n".join((item.get("data") or {}).get("content", "") for item in file_message  if isinstance(item, dict) and (item.get("data") or {}).get("content"))
     user_message = file_text + "\n" + text_message
     ret = model.invoke(
@@ -114,7 +115,7 @@ def check_key_info(state: ReportState):
     print("结束")
     return "update_state"
 def init_node(state: ReportState):
-    state["key_info"] = {
+    default_key_info = {
         "系统名称": None,
         "部署环境": None,
         "主要功能": None,
@@ -126,7 +127,7 @@ def init_node(state: ReportState):
 		"是否有电子门禁，电子门禁的类型和关键技术":None,
 		"是否有视频监控记录，视频记录完整性": None,
 		"电子门禁和视频监控系统的后台存储日志，是否通过密码技术（如摘要、签名）防止被篡改": None,
-		"网络拓扑图中，哪些边界部署了VPN或加密网关"
+		"网络拓扑图中，哪些边界部署了VPN或加密网关": None,
 		"对外部设备接入内部网络，是否有证书认证或其他密码身份鉴别手段": None,
 		"防火墙或网关的访问控制策略列表是否做了完整性保护": None,
 		"服务器、数据库、网络设备登录时，是否采用了双因子认证": None,
@@ -143,8 +144,13 @@ def init_node(state: ReportState):
 		"是否有专门的密钥管理规程文档": None,
 		"全套密码安全管理制度": None,
     }
-    state["info_end"] = False
-    return state
+    if "key_info" not in state or not isinstance(state["key_info"], dict):
+        state["key_info"] = {}
+    for k, v in default_key_info.items():
+        state["key_info"].setdefault(k, v)
+    # state["info_end"] = False
+    print("state[key_info]--------------", state["key_info"])
+    return {"key_info": state["key_info"], "info_end": False}
 builder = StateGraph(ReportState)
 builder.add_node("init_node", init_node)
 builder.add_node("get_files", get_files)
