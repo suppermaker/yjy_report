@@ -67,9 +67,31 @@ def vector_files(state: ReportState):
 
         print("向量化结束...") 
         return {"file_content": file_api_result.json()}
+def extract_text_from_content(content):
+    # content 可能是 str 或 list(多模态parts) 或其他
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        texts = []
+        for part in content:
+            if isinstance(part, dict):
+                # OpenAI / OpenWebUI 常见格式：{"type":"text","text":"..."}
+                if part.get("type") == "text" and part.get("text"):
+                    texts.append(str(part["text"]))
+                # 有些实现可能是 {"text":"..."} 或 {"content":"..."}
+                elif part.get("text"):
+                    texts.append(str(part["text"]))
+                elif part.get("content"):
+                    texts.append(str(part["content"]))
+            elif isinstance(part, str):
+                texts.append(part)
+        return "\n".join(t for t in texts if t)
+    return str(content)
 def parse_user_info(state: ReportState):
     # print("解析用户信息为JSON：当前状态：", state)
-    text_message = state["messages"][-1].content
+    text_message = extract_text_from_content(state["messages"][-1].content)
     file_message = state.get("file_content", [])
     file_text = "\n\n".join((item.get("data") or {}).get("content", "") for item in file_message  if isinstance(item, dict) and (item.get("data") or {}).get("content"))
     user_message = file_text + "\n" + text_message
