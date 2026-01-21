@@ -28,6 +28,7 @@ class ReportState(TypedDict):
     file_content: List              # 文档正文[{"file_name": "file_content"},...]
     report_plan: List[Dict]         # 章节规划
     generated_content: Dict         # JSON内容 {section_id: text}
+    generated_data_path:str
     report_draft_path: str          # 初稿路径
     
     # --- 最终产出 ---

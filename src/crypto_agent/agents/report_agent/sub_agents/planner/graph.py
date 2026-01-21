@@ -3,23 +3,17 @@ from ...state import ReportState
 from . import tools
 
 def node_plan(state: ReportState) -> dict:
-    print("\n[Agent 2: Planner] 启动... 正在规划报告结构")
+    print("\n[Agent 2: Planner] 生成执行计划...")
     
-    # 调用工具生成计划 
-    plan = tools.generate_full_report_plan()
+    # 获取 Config 中的静态计划
+    plan = tools.get_report_plan()
     
-    print(f"规划完成，共 {len(plan)} 个章节待生成。")
-    # 打印前3个和后3个看看
-    # if len(plan) > 6:
-    #     preview = [p['id'] for p in plan[:3]] + ["..."] + [p['id'] for p in plan[-3:]]
-    #     print(f"      示例: {preview}")
-    print(f"plan:{plan}")
-    # 更新全局状态
+    print(f"计划加载完成: 共 {len(plan)} 个章节待生成。")
+    print(plan)
     return {"report_plan": plan}
 
 workflow = StateGraph(ReportState)
 workflow.add_node("planning", node_plan)
 workflow.set_entry_point("planning")
 workflow.add_edge("planning", END)
-
 agent = workflow.compile()
