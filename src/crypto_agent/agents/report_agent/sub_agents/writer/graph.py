@@ -1,109 +1,106 @@
 import os
+import json
 import logging
 from langgraph.graph import StateGraph, END
 from langchain_openai import ChatOpenAI
-from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
+from langchain_core.messages import SystemMessage, HumanMessage
 
 from ...state import ReportState
-from . import tools 
+from ...rag.prompts.schema import get_schema
+from ...rag.prompts import prompt as prompt_lib 
+from ..planner import tools as planner_tools
+from . import tools as writer_tools
 
-logger = logging.getLogger(__name__)
-
-# 初始化 LLM
 llm = ChatOpenAI(
-    model="qwen3-max",
-    temperature=0.1, 
+    model="qwen-max",
+    temperature=0.1,
     api_key=os.getenv("QWEN_API_KEY"),
-    base_url=os.getenv("QWEN_BASE_URL"),
+    base_url=os.getenv("QWEN_BASE_URL")
 )
 
 def node_write(state: ReportState) -> dict:
-    print("\n[Agent 3: Writer] 开始撰写内容...")
+    # 1. 路径初始化
+    data_path = state.get("generated_data_path")
+    if not data_path:
+        data_path = writer_tools.generate_unique_data_path()
+        print(f"\n[Agent 3: Writer] 初始化存储路径: {data_path}")
+    else:
+        print(f"\n[Agent 3: Writer] 沿用已有路径: {data_path}")
     
-    # 1. 获取前序节点传来的 Plan
+    # 2. 读取数据
+    all_data = {}
+    if os.path.exists(data_path):
+        try:
+            with open(data_path, 'r', encoding='utf-8') as f:
+                all_data = json.load(f)
+        except: pass
+        
     plan = state.get("report_plan", [])
-    if not plan:
-        print("计划为空，跳过写作")
-        # 返回空消息以保持静默
-        return {"generated_content": {}, "messages": [AIMessage(content=" ")]}
+    full_info = state.get("key_info", {})
+    
+    # 3. 循环生成
+    for chapter in plan:
+        chap_id = chapter["id"]
+        schema = get_schema(chap_id)
+        if not schema.prompts: continue
 
-    # 2. 准备用户上下文
-    key_info = state.get("key_info", {})
-    # 兼容处理 validated_data，防止 key_info 结构层级不同
-    # real_info = key_info.get("validated_data", key_info)
-    
-    user_context_str = f"""
-    【用户上传的系统关键信息】
-    {tools.format_user_context(key_info)}
-    
-    请根据上述信息，严格按照 System Prompt 的要求生成 JSON 数据。
-    """
-    
-    print(f"接收写作任务: 共 {len(plan)} 个章节")
-    
-    generated_content_map = {}
-    
-    # 3. 严格按照 Plan 进行生成
-    for item in plan:
-        chap_id = item["id"]
-        # chap_title = item["title"] 
+        print(f"--> 生成章节: {chap_id}")
         
-        # A. 查找 Prompt (现在 tools.py 会按顺序返回 [table1, table2, ...])
-        prompts = tools.find_prompts_for_chapter(chap_id)
+        # A. 上下文准备
+        sliced_info = planner_tools.slice_key_info(full_info, chap_id)
+        # print("==================依赖的key_info")
+        # print(sliced_info)
+        context = f"【基本信息】\n{json.dumps(sliced_info, ensure_ascii=False)}\n"
         
-        if not prompts:
-            # print(f"跳过 {chap_id}: 无提示词")
-            continue
+        if schema.dep_chapters:
+            dep_msg = writer_tools.format_dependency_context(all_data, schema.dep_chapters)
+            if not dep_msg and schema.dep_chapters:
+                print(f"    [Warn] {chap_id} 缺少依赖数据，生成可能受影响")
+            print("==================依赖的前序章节数据")
+            print(dep_msg)
+            context += dep_msg
+        
             
-        # 用于暂存【当前章节】下所有 Prompt 生成的数据
-        # 例如 4.1.4.1 的 table1, table2, table3 会聚合在这里
-        chapter_content_data = {}
-        
-        # B. 逐个 Prompt 生成
-        for idx, p_content in enumerate(prompts):
-            messages = [
-                SystemMessage(content=p_content),
-                HumanMessage(content=user_context_str)
-            ]
+        # B. 执行 LLM
+        chap_result = {}
+        for p_name in schema.prompts:
+            prompt_tpl = getattr(prompt_lib, p_name, None)
+            if not prompt_tpl: continue
+            
+            #强制追加格式约束指令
+            strict_instruction = prompt_tpl + "\n\n【重要指令】\n1. 请直接输出 JSON 字符串，不要包含任何 Markdown 标记（如 ```json）。\n2. 不要输出任何解释、分析或思考过程。\n3. 确保 JSON 格式合法。"
             
             try:
-                # 打印日志标识进度
-                suffix = f"(Part {idx+1})" if len(prompts) > 1 else ""
-                print(f"[Writer] 生成 {chap_id} {suffix} ...")
-                
-                # 调用 LLM
-                response = llm.invoke(messages,config={"callbacks":[]})
-                
-                # C. 清洗数据
-                parsed_data = tools.parse_llm_json_output(response.content)
-                
-                # D. 聚合逻辑
-                if isinstance(parsed_data, dict):
-                    # 将本次生成的结果合并到当前章节数据中
-                    chapter_content_data.update(parsed_data)
+                res = llm.invoke([
+                    SystemMessage(content=strict_instruction),
+                    HumanMessage(content=context)
+                ],
+                config={"callbacks":[]}
+                )
+                print("==================生成的内容")
+                print(res.content)
+
+                data = writer_tools.parse_llm_json(res.content)
+                if isinstance(data, dict) and data:
+                    chap_result.update(data)
                 else:
-                    # 如果不是字典（解析失败），存入 raw_content 防止丢失
-                    error_key = f"raw_content_{idx}"
-                    chapter_content_data[error_key] = parsed_data
-                    
+                    print(f"    [Error] {p_name} 解析结果为空")
             except Exception as e:
-                logger.error(f"生成 {chap_id} (Part {idx+1}) 错误: {e}")
+                print(f"    [Error] 生成异常 {p_name}: {e}")
         
-        # E. 将本章节完整数据更新到总结果集
-        if chapter_content_data:
-            generated_content_map.update(chapter_content_data)
+        # C. 写入磁盘 (即使为空也建议记录，防止 key error，但这里只记录有数据的)
+        if chap_result:
+            all_data[chap_id] = chap_result
+            # 实时保存
+            with open(data_path, 'w', encoding='utf-8') as f:
+                json.dump(all_data, f, ensure_ascii=False, indent=2)
+        else:
+            print(f"    [Warn] 章节 {chap_id} 未生成有效数据")
+        
+    return {"generated_data_path": data_path}
 
-    # 4. 返回结果
-    # generated_content: 供 Renderer 使用
-    generated_content=generated_content_map
-    print("=====================================")
-    print(generated_content)
-    return {"generated_content": generated_content_map}
-
-# --- 构建图 ---
 workflow = StateGraph(ReportState)
 workflow.add_node("writing", node_write)
 workflow.set_entry_point("writing")
 workflow.add_edge("writing", END)
-
 agent = workflow.compile()

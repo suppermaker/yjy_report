@@ -26,6 +26,7 @@ class ReportState(TypedDict):
     key_info: Dict                  # 关键信息 (SystemKeyInfo dump)
     report_plan: List[Dict]         # 章节规划
     generated_content: Dict         # JSON内容 {section_id: text}
+    generated_data_path:str
     report_draft_path: str          # 初稿路径
     
     # --- 最终产出 ---
