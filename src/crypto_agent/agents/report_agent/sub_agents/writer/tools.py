@@ -11,7 +11,7 @@ def find_prompts_for_chapter(chapter_id: str) -> List[str]:
     根据章节ID在 prompt.py 中查找匹配的提示词内容。
     按变量名排序，确保 table1 在 table2 之前执行。
     """
-    # 将 4.1.1.1 转换为 4_1_1_1
+    # 将4.1.1.1 转换为4_1_1_1
     prefix = f"prompt_{chapter_id.replace('.', '_')}"
     
     found_prompts_with_name = []
@@ -39,7 +39,7 @@ def format_user_context(key_info: Union[Dict, Any]) -> str:
     将系统关键信息对象转换为字符串上下文，供 Prompt 使用。
     """
     try:
-        # 如果是 Pydantic 模型，转 dict
+        # 如果是Pydantic 模型，转 dict
         if hasattr(key_info, "dict"):
             data = key_info.dict()
         elif hasattr(key_info, "model_dump"): # Pydantic v2
@@ -67,3 +67,4 @@ def parse_llm_json_output(content: str) -> Dict[str, Any]:
         logger.error(f"无法解析 LLM 返回的 JSON: {content[:50]}...")
         # 如果解析失败，为了流程不中断，返回原始文本封装
         return {"raw_text_fallback": content, "parsing_error": True}
+
