@@ -3,12 +3,44 @@
 
 用于维护报告生成过程中的章节结论一致性，
 确保后续章节与前序章节的结论逻辑保持一致。
+
+使用 LLM (qwen3-max) 智能提取章节核心结论。
 """
 
+import os
+import json
 import logging
 from typing import Dict, Any, Optional
 
+from langchain_openai import ChatOpenAI
+from langchain_core.messages import HumanMessage
+
 logger = logging.getLogger(__name__)
+
+
+# 结论提取 Prompt
+EXTRACT_CONCLUSION_PROMPT = """请从以下章节内容中提取核心结论和关键发现。
+
+## 章节ID
+{chapter_id}
+
+## 章节内容
+```json
+{content}
+```
+
+## 提取要求
+1. 提取测评结论（符合/部分符合/不符合/不适用）
+2. 提取主要问题或发现（如有）
+3. 提取关键数值或评分（如 total_v1, score 等）
+
+## 输出格式
+请直接输出简洁的摘要，格式如下（不超过200字）：
+结论:xxx; 问题:xxx（如无问题则省略）
+
+示例输出：
+结论:部分符合; 物理安全total_v1=不符合,v2=符合; 问题:视频监控未采用密码技术
+"""
 
 
 class ConsistencyMemory:
@@ -18,10 +50,12 @@ class ConsistencyMemory:
     记录已生成章节的核心结论，并在撰写新章节时
     提供上下文约束，避免前后章节出现矛盾。
     
+    使用 LLM 智能提取结论，而非关键字匹配。
+    
     使用示例:
         memory = ConsistencyMemory()
         
-        # 生成章节后添加记忆
+        # 生成章节后添加记忆（异步调用 LLM）
         memory.add("4.1.1", {"测评结论": "符合"})
         
         # 获取上下文用于下一章节
@@ -32,23 +66,8 @@ class ConsistencyMemory:
         memory = ConsistencyMemory.from_dict(data)
     """
     
-    # 结论类关键字
-    CONCLUSION_KEYS = [
-        "测评结论", "结论", "conclusion", "result", "评估结果",
-        "符合性", "compliance", "判定结果", "assessment_result"
-    ]
-    
-    # 发现类关键字
-    FINDING_KEYS = [
-        "关键发现", "问题", "findings", "issues", "风险点", "不符合项"
-    ]
-    
-    # 长度限制配置
-    FIELD_LIMIT = 100       # 单字段值限制
-    LIST_ITEM_LIMIT = 50    # 列表项限制
-    LIST_COUNT_LIMIT = 3    # 列表项数量限制
-    TOTAL_LIMIT = 500       # 总摘要限制
-    SEARCH_DEPTH = 2        # 嵌套搜索深度
+    # 摘要长度限制
+    SUMMARY_LIMIT = 300
     
     def __init__(self, initial_data: Optional[Dict[str, str]] = None):
         """
@@ -58,19 +77,76 @@ class ConsistencyMemory:
             initial_data: 可选的初始记忆数据 {章节ID: 结论摘要}
         """
         self._memory: Dict[str, str] = dict(initial_data) if initial_data else {}
+        self._llm = self._init_llm()
+    
+    def _init_llm(self) -> ChatOpenAI:
+        """初始化 LLM 客户端"""
+        return ChatOpenAI(
+            model="qwen3-max",
+            temperature=0.1,
+            api_key=os.getenv("QWEN_API_KEY"),
+            base_url=os.getenv("QWEN_BASE_URL")
+        )
     
     def add(self, chapter_id: str, content: Dict[str, Any]) -> None:
         """
         从章节内容中提取结论并添加到记忆
         
         Args:
-            chapter_id: 章节ID，如 "4.1.1"
+            chapter_id: 章节ID，如 "4.1.1" 或 "section_4_1_1_1"
             content: LLM 生成的章节内容字典
         """
-        summary = self._extract_summary(content, chapter_id)
+        if not content or not isinstance(content, dict):
+            logger.warning(f"章节 {chapter_id} 内容为空或格式错误")
+            return
+        
+        summary = self._extract_summary_llm(content, chapter_id)
         if summary:
             self._memory[chapter_id] = summary
-            logger.info(f"记录章节 {chapter_id} 结论: {summary[:50]}...")
+            logger.info(f"[ConsistencyMemory] 记录章节 {chapter_id} 结论: {summary[:80]}...")
+        else:
+            logger.warning(f"[ConsistencyMemory] 章节 {chapter_id} 未能提取到结论")
+    
+    def _extract_summary_llm(self, content: Dict[str, Any], chapter_id: str) -> str:
+        """
+        使用 LLM 提取结论摘要
+        
+        Args:
+            content: 章节内容字典
+            chapter_id: 章节ID
+            
+        Returns:
+            精炼的结论摘要字符串
+        """
+        try:
+            # 构造 prompt
+            content_str = json.dumps(content, ensure_ascii=False, indent=2)
+            # 限制内容长度避免 token 过多
+            if len(content_str) > 4000:
+                content_str = content_str[:4000] + "\n...(内容已截断)"
+            
+            prompt = EXTRACT_CONCLUSION_PROMPT.format(
+                chapter_id=chapter_id,
+                content=content_str
+            )
+            
+            # 调用 LLM
+            response = self._llm.invoke(
+                [HumanMessage(content=prompt)],
+                config={"callbacks": []}
+            )
+            
+            summary = response.content.strip()
+            
+            # 限制长度
+            if len(summary) > self.SUMMARY_LIMIT:
+                summary = summary[:self.SUMMARY_LIMIT] + "..."
+            
+            return summary
+            
+        except Exception as e:
+            logger.error(f"[ConsistencyMemory] LLM 提取结论失败: {e}")
+            return ""
     
     def get_context(self) -> str:
         """
@@ -121,77 +197,7 @@ class ConsistencyMemory:
         """记忆是否非空"""
         return bool(self._memory)
     
-    def _extract_summary(self, content: Dict[str, Any], chapter_id: str) -> str:
-        """
-        从内容中提取核心结论摘要
-        
-        Args:
-            content: 章节内容字典
-            chapter_id: 章节ID（用于日志）
-            
-        Returns:
-            精炼的结论摘要字符串
-        """
-        if not content or not isinstance(content, dict):
-            return ""
-        
-        # 跳过解析失败的内容
-        if content.get("parsing_error"):
-            return ""
-        
-        summary_parts = []
-        
-        # 提取结论类字段
-        for key in self.CONCLUSION_KEYS:
-            if key in content:
-                value = content[key]
-                if isinstance(value, str) and value.strip():
-                    summary_parts.append(f"{key}:{value[:self.FIELD_LIMIT]}")
-        
-        # 提取发现类字段
-        for key in self.FINDING_KEYS:
-            if key in content:
-                value = content[key]
-                if isinstance(value, str) and value.strip():
-                    summary_parts.append(f"{key}:{value[:self.FIELD_LIMIT]}")
-                elif isinstance(value, list) and value:
-                    items = [str(v)[:self.LIST_ITEM_LIMIT] for v in value[:self.LIST_COUNT_LIMIT]]
-                    summary_parts.append(f"{key}:{';'.join(items)}")
-        
-        # 递归搜索嵌套结构
-        if not summary_parts:
-            self._search_nested(content, summary_parts)
-        
-        if not summary_parts:
-            logger.debug(f"章节 {chapter_id} 未提取到核心结论")
-            return ""
-        
-        # 限制总长度
-        result = "; ".join(summary_parts)
-        if len(result) > self.TOTAL_LIMIT:
-            result = result[:self.TOTAL_LIMIT] + "..."
-        
-        return result
-    
-    def _search_nested(self, obj: Any, summary_parts: list, depth: int = 0) -> None:
-        """
-        递归搜索嵌套字典中的结论
-        
-        Args:
-            obj: 要搜索的对象
-            summary_parts: 结果收集列表
-            depth: 当前递归深度
-        """
-        if depth > self.SEARCH_DEPTH:
-            return
-        
-        if isinstance(obj, dict):
-            for k, v in obj.items():
-                if any(ck in str(k).lower() for ck in ["结论", "conclusion", "result"]):
-                    if isinstance(v, str) and v.strip():
-                        summary_parts.append(f"{k}:{v[:self.FIELD_LIMIT]}")
-                elif isinstance(v, (dict, list)):
-                    self._search_nested(v, summary_parts, depth + 1)
-        elif isinstance(obj, list):
-            for item in obj[:3]:
-                self._search_nested(item, summary_parts, depth + 1)
+    def clear(self) -> None:
+        """清空记忆"""
+        self._memory.clear()
+        logger.info("[ConsistencyMemory] 记忆已清空")
