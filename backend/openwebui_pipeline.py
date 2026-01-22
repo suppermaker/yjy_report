@@ -31,7 +31,6 @@ class Pipeline:
             messages: List[dict],
             body: dict,
             metadata: dict = {},
-            chat_id: str = None
     ) -> Union[str, Generator, Iterator]:
 
         # 如果消息里包含 OpenWebUI 的标准生成标题提示词，直接拦截，不发给 Server
@@ -48,15 +47,9 @@ class Pipeline:
             'Content-Type': 'application/json'
         }
 
-        final_chat_id = chat_id
+        final_chat_id =  body.get('chat_id')
 
-        if not final_chat_id:
-            final_chat_id = metadata.get('chat_id')
-
-        if not final_chat_id:
-            final_chat_id = body.get('chat_id') or body.get('id')
-
-        print(f"\n💡 [Pipeline] 捕获到的 Chat ID: {final_chat_id}")
+        print(f"\n Chat ID: {final_chat_id}")
 
         payload = {
             "messages": [[msg['role'], msg['content']] for msg in messages],
