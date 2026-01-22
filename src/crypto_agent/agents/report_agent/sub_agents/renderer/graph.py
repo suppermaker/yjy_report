@@ -11,13 +11,22 @@ import json
 # 新增 Mm 用于指定图片宽度，InlineImage 用于构建图片对象
 from docx.shared import Mm 
 from docxtpl import DocxTemplate, InlineImage 
-
+import jinja2
 from langchain_core.messages import AIMessage
 from langgraph.graph import StateGraph, END
 from crypto_agent.agents.report_agent.state import ReportState
 from jinja2.exceptions import TemplateSyntaxError 
 from langchain_core.runnables import RunnableConfig
 from crypto_agent.agents.report_agent.sub_agents.renderer.tools import get_mock_context, process_images_in_context, pre_process_data
+from dotenv import load_dotenv
+
+load_dotenv()
+
+reports_dir_str = os.getenv(
+    "REPORTS_DIR",
+    "./output_reports"
+)
+
 
 
 def node_render(state: ReportState) -> dict:
@@ -35,7 +44,7 @@ def node_render(state: ReportState) -> dict:
     template_path_str = state.get("template_file")
     if not template_path_str:
         base_dir = Path(__file__).parent
-        template_path = base_dir / "templates" / "report_template_pic.docx"
+        template_path = base_dir / "templates" / "report_template_pic_fulu.docx"
     else:
         template_path = Path(template_path_str)
 
@@ -55,9 +64,15 @@ def node_render(state: ReportState) -> dict:
     # -------------------------------------------------------
     #thread_id = config.get("configurable", {}).get("thread_id", "default_user")
     # image_json_path = get_session_file_path(thread_id)
-    image_json_path = "/home/xidian/yangkaiwen/CryptoAgent/src/crypto_agent/agents/image_agent/nodes/sessions_data/default_user.json"
+    current_dir = Path(__file__).resolve().parent
+
+    target_path = current_dir / "../../../image_agent/nodes/sessions_data/default_user.json"
+
+    final_path = target_path.resolve()
+
+    image_json_path = final_path
     saved_images_data = {}
-    if os.path.exists(image_json_path):
+    if image_json_path.exists():
         try:
             with open(image_json_path, "r", encoding="utf-8") as f:
                 saved_images_data = json.load(f)
@@ -77,7 +92,7 @@ def node_render(state: ReportState) -> dict:
     # -------------------------------------------------------
     # 4. 配置输出路径
     # -------------------------------------------------------
-    output_base_dir = Path("/home/xidian/open-webui-data/open-webui-static/reports")
+    output_base_dir = Path(reports_dir_str)
     web_url_prefix = "/static/reports"
 
     try:
@@ -127,11 +142,10 @@ def node_render(state: ReportState) -> dict:
         except Exception as e_xml:
             print(f"⚠️ XML 检查跳过: {e_xml}")
         # ----------------------------------
-
-        
         # 此时 render_context 中的 'img' 已经是对象了，可以直接渲染
         doc.render(render_context)
-        
+
+
         doc.save(output_path)
         print(f"✅ 报告保存成功: {output_path}")
 

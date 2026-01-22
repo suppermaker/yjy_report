@@ -73,16 +73,16 @@ def get_mock_context():
         {
         'identity':
             {
-                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}], 
+                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
                 'score': '0.5'
             },
         'access_integrity': {
-                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}], 
+                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
                 'score': '0.5'
             },
         'surveillance_integrity': {
-            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}], 
-                'score': '0.5'
+            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
+            'score': '0.5'
         }},
         # "var_A_2_images": [
         #     {
@@ -100,23 +100,23 @@ def get_mock_context():
         {
         'identity':
             {
-                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}], 
+                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
                 'score': '0.5'
             },
         'comm_integrity': {
-                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}], 
+                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
                 'score': '0.5'
             },
         'data_confidentiality': {
-            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}], 
+            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
             'score': '0.5'
             },
         'nac_integrity': {
-            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}], 
+            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
             'score': '0.5'
             },
         'access_auth': {
-            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'room_score': '1'}], 
+            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
             'score': '0.5'
             }
         },
@@ -126,6 +126,7 @@ def get_mock_context():
             {'idx': 1, 'name': '西电', 'v1': {'interview': False, 'doc': True, 'site': True, 'tool': False}, 'v2': '2'}]
         }
     }
+
 
 def pre_process_data(conetxt: dict) -> dict:
     """
