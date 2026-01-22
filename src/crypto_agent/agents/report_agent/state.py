@@ -29,6 +29,7 @@ class ReportState(TypedDict):
     file_vector_uri: List
     report_plan: List[Dict]         # 章节规划
     generated_content: Dict         # JSON内容 {section_id: text}
+    generated_data_path:str
     report_draft_path: str          # 初稿路径
     
     
@@ -37,5 +38,8 @@ class ReportState(TypedDict):
     final_message: str              # 最终回复文本
 
     info_end: bool
+
+    # --- 一致性记忆 ---
+    consistency_memory: Dict[str, str]  # 章节ID: 核心结论摘要
 
 
