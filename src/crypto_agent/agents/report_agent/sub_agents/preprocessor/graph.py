@@ -11,6 +11,7 @@ from langchain_openai import ChatOpenAI
 from langchain_core.messages import SystemMessage,HumanMessage,AIMessage
 from crypto_agent.agents.report_agent.state import ReportState
 from crypto_agent.agents.report_agent.sub_agents.preprocessor.prompts import ask_prompt
+from crypto_agent.agents.report_agent.sub_agents.preprocessor.RAG.embedding import embedding, query
 load_dotenv()
 # openwebui上下文注入的模式匹配
 _OPENWEBUI_PATTERN = re.compile(
@@ -64,9 +65,12 @@ def vector_files(state: ReportState):
         file_api_result = requests.get(FILE_API, params = {"ids": [k.get("id") for k in state["file_list"].get("files")]})
         print(file_api_result.json())
         # 将正文内容进行向量化存储
-
+        uri = []
+        for f in file_api_result.json():
+            uri.append(embedding(f.get("data").get("content")))
+        
         print("向量化结束...") 
-        return {"file_content": file_api_result.json()}
+        return {"file_content": file_api_result.json(), "file_vector_uri": uri}
 def extract_text_from_content(content):
     # content 可能是 str 或 list(多模态parts) 或其他
     if content is None:
@@ -92,8 +96,17 @@ def extract_text_from_content(content):
 def parse_user_info(state: ReportState):
     # print("解析用户信息为JSON：当前状态：", state)
     text_message = extract_text_from_content(state["messages"][-1].content)
-    file_message = state.get("file_content", [])
-    file_text = "\n\n".join((item.get("data") or {}).get("content", "") for item in file_message  if isinstance(item, dict) and (item.get("data") or {}).get("content"))
+    # file_message = state.get("file_content", [])
+    # file_text = "\n\n".join((item.get("data") or {}).get("content", "") for item in file_message  if isinstance(item, dict) and (item.get("data") or {}).get("content"))
+    file_text = ""
+    for uid in state.get("file_vector_uri", []):
+        for key, value in state.get("key_info", []).items():
+            res = query(uid, key, 1)
+            content = res[0][0].page_content if res else ""
+            file_text += f"{key}: "
+            file_text += content + "\n\n"
+    print("检索完毕：", file_text)
+    # file_text = str(query("系统名称"))
     user_message = file_text + "\n" + text_message
     ret = model.invoke(
         [

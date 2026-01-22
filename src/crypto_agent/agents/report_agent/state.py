@@ -26,9 +26,11 @@ class ReportState(TypedDict):
     key_info: Dict                  # 关键信息 (SystemKeyInfo dump)
     file_list: Dict                 # 用户上传文档{'files': [{'type': 'file', 'id': 'caef9c5d-c0af-4f2c-bda8-123f1c3b8df3', 'name': '被测系统情况.pdf'}, {'type': 'file', 'id': '85c809f0-d4c3-4c70-9d86-17171a369c39', 'name': '被测系统情况.docx'}], 'api': {'base_url': 'http://172.18.12.6:3081', 'get_file_meta': '/api/v1/files/{id}', 'get_file_raw_content': '/api/v1/files/{id}/content?attachment=true', 'get_file_extracted_text': '/api/v1/files/{id}/data/content'}}
     file_content: List              # 文档正文[{"file_name": "file_content"},...]
+    file_vector_uri: List
     report_plan: List[Dict]         # 章节规划
     generated_content: Dict         # JSON内容 {section_id: text}
     report_draft_path: str          # 初稿路径
+    
     
     # --- 最终产出 ---
     final_report_path: str          # 终稿路径

@@ -189,3 +189,4 @@ wandb/
 
 *.db.lock
 backend/me/
+milvus_*.db
