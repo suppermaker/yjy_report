@@ -4,6 +4,7 @@ import logging
 from langgraph.graph import StateGraph, END
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import SystemMessage, HumanMessage
+from langchain_core.runnables import RunnableConfig
 
 from ...state import ReportState
 from ...rag.prompts.schema import get_schema
@@ -19,11 +20,16 @@ llm = ChatOpenAI(
     base_url=os.getenv("QWEN_BASE_URL")
 )
 
-def node_write(state: ReportState) -> dict:
+def node_write(state: ReportState, config:RunnableConfig) -> dict:
+    # 获取会话ID
+    thread_id = config.get("configurable", {}).get("thread_id", "default_user")
+    print(f"\n======== [Vision Node] Thread: {thread_id} ========")
+
     # 1. 路径初始化
     data_path = state.get("generated_data_path")
+
     if not data_path:
-        data_path = writer_tools.generate_unique_data_path()
+        data_path = writer_tools.generate_unique_data_path(thread_id)
         print(f"\n[Agent 3: Writer] 初始化存储路径: {data_path}")
     else:
         print(f"\n[Agent 3: Writer] 沿用已有路径: {data_path}")

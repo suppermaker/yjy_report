@@ -4,17 +4,26 @@ import datetime
 import random
 from typing import Dict, List
 
-def generate_unique_data_path(base_dir: str = "output") -> str:
+
+def generate_unique_data_path(thread_id: str) -> str:
     """生成唯一路径并预创建文件"""
+
+    # 1. 获取当前脚本所在目录 (writer 目录)
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    base_dir = os.path.join(current_dir, "output")
+
+    # 2. 确保目录存在
     os.makedirs(base_dir, exist_ok=True)
-    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    rand_suffix = random.randint(100, 999)
-    filename = f"data_{timestamp}_{rand_suffix}.json"
+
+    # 4. 构造文件名
+    filename = f"data_{thread_id}.json"
     path = os.path.join(base_dir, filename)
     
+    # 5. 如果文件不存在，初始化为空 JSON
     if not os.path.exists(path):
         with open(path, 'w', encoding='utf-8') as f:
             json.dump({}, f)
+            
     return path
 
 def format_dependency_context(generated_data: Dict, dependency_ids: List[str]) -> str:
