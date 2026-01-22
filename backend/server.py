@@ -1,3 +1,4 @@
+import json
 from typing import TypedDict, Annotated
 
 from dotenv import load_dotenv
@@ -22,35 +23,50 @@ app = FastAPI(
 class State(TypedDict):
     messages: Annotated[list, add_messages]
     chat_id: Optional[str] = None
+
+
 @app.post("/openwebui-pipelines/api/stream")
-async def stream(inputs:State):
-    thread_id = inputs.get("chat_id") or "default_thread"
+async def stream(inputs: dict):  # 建议直接用 dict 接收，兼容性最好
+
+    print("\n========== 收到 Pipeline 请求 ==========")
+
+    metadata = inputs.get("metadata", {})
+    body = inputs.get("original_body", {})
+
+    print(f"📋 Metadata 内容:\n{json.dumps(metadata, ensure_ascii=False, indent=2)}")
+    print(f"📦 Body 内容:\n{json.dumps(body, ensure_ascii=False, indent=2)}")
+
+    # 2. 获取 chat_id
+    chat_id = inputs.get("chat_id")
+    # 如果 metadata 里有，优先用 metadata 的
+    if not chat_id and metadata:
+        chat_id = metadata.get("chat_id")
+
+    print(f"🆔 最终使用的会话ID: {chat_id}")
+    print("========================================\n")
+
+
+    graph_inputs = {"messages": inputs.get("messages", [])}
+
     config = {
         "configurable": {
-            "thread_id": thread_id
+            "thread_id": chat_id or "default_thread"
         },
         "recursion_limit": 60
     }
-    print("thread_id:  " + thread_id)
-    graph_input = {"messages": inputs.get("messages")}
+
     async def event_stream():
-        # try:
-        print(f"\nReceived inputs: {graph_input}\n")
-        async for event in graph.astream(input=graph_input, stream_mode="messages", subgraphs=True, config=config):
-            # print(f"\nReceived event: {event}\n")
-            # get first element of tuple
+
+        async for event in graph.astream(input=graph_inputs, stream_mode="messages", subgraphs=True, config=config):
             message = message_chunk_to_message(event[1][0])
             if isinstance(message, ToolMessage):
-                if convert_to_openai_messages(message)['content']=='Task completed. No further action required.':
+                if convert_to_openai_messages(message)['content'] == 'Task completed. No further action required.':
                     yield '</thinking>'
                 else:
                     yield "\n> - `🛠️` 工具调用成功\n"
                 continue
-            # print(f"\nConverted event: {message}\n")
 
             yield convert_to_openai_messages(message)['content']
-        # except Exception as e:
-        #     print(f"An error occurred: {e}")
 
     return StreamingResponse(event_stream(), media_type="application/json")
 
