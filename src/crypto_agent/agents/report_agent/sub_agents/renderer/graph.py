@@ -18,6 +18,7 @@ from crypto_agent.agents.report_agent.state import ReportState
 from jinja2.exceptions import TemplateSyntaxError 
 from langchain_core.runnables import RunnableConfig
 from crypto_agent.agents.report_agent.sub_agents.renderer.tools import get_mock_context, process_images_in_context, pre_process_data
+from crypto_agent.agents.report_agent.sub_agents.renderer.tools import get_session_img_path, merge_up_one_layer
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -29,7 +30,7 @@ reports_dir_str = os.getenv(
 
 
 
-def node_render(state: ReportState) -> dict:
+def node_render(state: ReportState, config: RunnableConfig) -> dict:
     """
     渲染节点：
     1. 读取 state["generated_content"] 作为数据源
@@ -44,7 +45,7 @@ def node_render(state: ReportState) -> dict:
     template_path_str = state.get("template_file")
     if not template_path_str:
         base_dir = Path(__file__).parent
-        template_path = base_dir / "templates" / "report_template_pic_fulu.docx"
+        template_path = base_dir / "templates" / "report_template_4_1.docx"
     else:
         template_path = Path(template_path_str)
 
@@ -53,24 +54,17 @@ def node_render(state: ReportState) -> dict:
 
     # 2. 准备数据对象 DocxTemplate (提前初始化)
     doc = DocxTemplate(template_path)
-    render_context = copy.deepcopy(state.get("generated_content", {}))
-    render_context = {**render_context, **get_mock_context()} 
-    render_context = pre_process_data(render_context)
-    if not render_context:
-        print("⚠️ 警告: generated_content 为空。")
+
+    render_context = {}
 
     # -------------------------------------------------------
     # 3. 获取 thread_id 并加载图片数据，处理 Base64 图片
     # -------------------------------------------------------
-    #thread_id = config.get("configurable", {}).get("thread_id", "default_user")
+    # thread_id = config.get("configurable", {}).get("thread_id", "default_user")
     # image_json_path = get_session_file_path(thread_id)
-    current_dir = Path(__file__).resolve().parent
 
-    target_path = current_dir / "../../../image_agent/nodes/sessions_data/default_user.json"
-
-    final_path = target_path.resolve()
-
-    image_json_path = final_path
+    thread_id = config.get("configurable", {}).get("thread_id", "default_user")
+    image_json_path = Path(get_session_img_path(thread_id))
     saved_images_data = {}
     if image_json_path.exists():
         try:
@@ -89,8 +83,24 @@ def node_render(state: ReportState) -> dict:
     except Exception as e:
         print(f"⚠️ 图片预处理过程出现非致命错误: {e}")
 
+
+    # 4. 读取生成的变量文件
+    # (假设变量文件路径为 state["generated_content_path"]，并读取其中的内容)
+    generated_content_path = Path(state.get("generated_data_path"))
+    if generated_content_path.exists():
+        try:
+            with open(generated_content_path, "r", encoding="utf-8") as f:
+                generated_variables = json.load(f)
+                generated_variables = merge_up_one_layer(generated_variables)
+                render_context = {**render_context, **generated_variables}
+            print(f"📸 已加载变量文件: {generated_content_path}")
+        except Exception as e:
+            print(f"⚠️ 变量文件加载失败: {e}")
+
+    render_context = {**render_context, **get_mock_context()} 
+    render_context = pre_process_data(render_context)
     # -------------------------------------------------------
-    # 4. 配置输出路径
+    # 5. 配置输出路径
     # -------------------------------------------------------
     output_base_dir = Path(reports_dir_str)
     web_url_prefix = "/static/reports"

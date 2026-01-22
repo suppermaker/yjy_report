@@ -3,10 +3,6 @@ import requests
 from pydantic import BaseModel, Field
 import json
 
-from typing import List, Union, Generator, Iterator
-import requests
-from pydantic import BaseModel, Field
-
 
 class Pipeline:
     class Valves(BaseModel):

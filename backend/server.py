@@ -73,4 +73,4 @@ async def stream(inputs: dict):  # 建议直接用 dict 接收，兼容性最好
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=8006)
+    uvicorn.run(app, host="0.0.0.0", port=8000)

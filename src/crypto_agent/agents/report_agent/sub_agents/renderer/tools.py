@@ -3,6 +3,25 @@ import io
 from docxtpl import InlineImage
 from docx.shared import Mm
 import re
+import os
+from pathlib import Path
+
+import copy
+
+def merge_up_one_layer(data):
+    """
+    将 JSON/字典数据向上合并一层（去掉最外层 Key，保留第二层 Key）。
+    同时执行深拷贝。
+    """
+    # 1. 创建一个新的空字典作为新的根
+    new_root = {}
+
+    # 2. 遍历原数据的最外层
+    for key, inner_content in data.items():
+        if isinstance(inner_content, dict):
+            new_root.update(copy.deepcopy(inner_content))
+    
+    return new_root
 
 def process_images_in_context(doc, context: dict) -> dict:
     """
@@ -69,21 +88,21 @@ def get_mock_context():
         #         "txt": "现场照片 B (蓝色)"
         #     }
         # ],
-    'var_A_1_table_1': 
-        {
-        'identity':
-            {
-                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
-                'score': '0.5'
-            },
-        'access_integrity': {
-                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
-                'score': '0.5'
-            },
-        'surveillance_integrity': {
-            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
-            'score': '0.5'
-        }},
+    # 'var_A_1_table_1': 
+    #     {
+    #     'identity':
+    #         {
+    #             'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
+    #             'score': '0.5'
+    #         },
+    #     'access_integrity': {
+    #             'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
+    #             'score': '0.5'
+    #         },
+    #     'surveillance_integrity': {
+    #         'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
+    #         'score': '0.5'
+    #     }},
         # "var_A_2_images": [
         #     {
         #         # 测试带前缀的情况
@@ -96,30 +115,30 @@ def get_mock_context():
         #         "txt": "现场照片 B (蓝色)"
         #     }
         # ],
-        'var_A_2_table_1': 
-        {
-        'identity':
-            {
-                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
-                'score': '0.5'
-            },
-        'comm_integrity': {
-                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
-                'score': '0.5'
-            },
-        'data_confidentiality': {
-            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
-            'score': '0.5'
-            },
-        'nac_integrity': {
-            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
-            'score': '0.5'
-            },
-        'access_auth': {
-            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
-            'score': '0.5'
-            }
-        },
+        # 'var_A_2_table_1': 
+        # {
+        # 'identity':
+        #     {
+        #         'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
+        #         'score': '0.5'
+        #     },
+        # 'comm_integrity': {
+        #         'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
+        #         'score': '0.5'
+        #     },
+        # 'data_confidentiality': {
+        #     'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
+        #     'score': '0.5'
+        #     },
+        # 'nac_integrity': {
+        #     'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
+        #     'score': '0.5'
+        #     },
+        # 'access_auth': {
+        #     'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
+        #     'score': '0.5'
+        #     }
+        # },
     'var_3_3_2_1_table_1':
         {
             'rooms': [{'idx': 1, 'name': '西电', 'v1': {'interview': True, 'doc': False, 'site': False, 'tool': True}, 'v2': '1'}, 
@@ -154,3 +173,15 @@ def pre_process_data(conetxt: dict) -> dict:
 
                         room['v1'][sub_key] = "☑" if sub_val else "☐"
     return conetxt
+
+def get_session_img_path(thread_id: str) -> str:
+    """根据 thread_id 生成独立的文件路径"""
+
+    current_dir = Path(__file__).resolve().parent
+    target_path = current_dir / "../../../image_agent/nodes/sessions_data"
+    STORAGE_DIR = target_path.resolve()
+    # 清洗文件名，防止非法字符 (比如有人传了 '../../hack')
+    safe_id = re.sub(r'[^a-zA-Z0-9_\-]', '_', thread_id)
+    if not safe_id:
+        safe_id = "default_user"
+    return os.path.join(STORAGE_DIR, f"{safe_id}.json")
