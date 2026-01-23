@@ -7,11 +7,12 @@ from langgraph.constants import END
 from langgraph.graph import StateGraph, add_messages
 # from langchain.agents import create_agent
 from langchain_openai import ChatOpenAI
-
+from langchain_core.runnables import RunnableConfig
 from langchain_core.messages import SystemMessage,HumanMessage,AIMessage
 from crypto_agent.agents.report_agent.state import ReportState
 from crypto_agent.agents.report_agent.sub_agents.preprocessor.prompts import ask_prompt
 from crypto_agent.agents.report_agent.sub_agents.preprocessor.RAG.embedding import embedding, query
+from crypto_agent.agents.image_agent.nodes.vision_node import vision_node
 load_dotenv()
 # openwebui上下文注入的模式匹配
 _OPENWEBUI_PATTERN = re.compile(
@@ -119,6 +120,7 @@ def parse_user_info(state: ReportState):
 *如果一条都不存在，则严格固定输出{{}}；
 *如果部分匹配，则只输出匹配到的key和value，形成json集合，没有匹配到value的key不输出到集合中；
 **注意：只有用户提供的信息确为key对应的value才可以匹配，不允许将key匹配不符合key对应value的值。
+**强制要求：严格输出JSON格式，以'{{'开头，以'}}'结尾，不许输出任何额外不符合JSON格式的字符。
                 """),
             HumanMessage(content=user_message)
         ],
@@ -194,19 +196,53 @@ def init_node(state: ReportState):
     # state["info_end"] = False
     print("state[key_info]--------------", state["key_info"])
     return {"key_info": state["key_info"], "info_end": False}
+
+
+async def image_process_adapter(state: ReportState, config: RunnableConfig):
+    """
+    调用 vision_node 来处理消息中的图片。
+    它会把图片分类并存入 sessions_data/{thread_id}.json，
+    并返回处理结果的消息（例如：'已归档 3 张图片...'）。
+    """
+    print("📸 [Image Adapter] 检查并处理图片...")
+
+    # 调用原始的 vision_node
+    # 注意：vision_node 是 async 的，需要 await
+    result = await vision_node(state, config)
+
+    # vision_node 返回的是 {'messages': [...], 'report_images': {...}}
+    # 我们只需要将新生成的 AIMessage (告诉用户图片处理结果) 合并回主对话流
+    # 我们忽略 'report_images' 键，因为 ReportState 可能没有定义这个字段，
+    # 但图片数据已经被 vision_node 的副作用保存到本地 JSON 文件中了。
+
+    new_messages = result.get("messages", [])
+
+    # 如果 vision_node 返回了消息（比如“成功归档...”），我们把它返回给图以更新状态
+    if new_messages:
+        # 过滤掉“无新图片”这种干扰性消息，或者保留它取决于你的需求
+        # 这里直接返回，让用户知道图片被处理了
+        return {"messages": new_messages}
+
+    return {}
+
+
 builder = StateGraph(ReportState)
 builder.add_node("init_node", init_node)
 builder.add_node("get_files", get_files)
 builder.add_node("parse_user_info", parse_user_info)
 builder.add_node("ask_user", ask_user)
 builder.add_node("update_state", update_state)
+# --- 新增：注册图片处理节点 ---
+builder.add_node("image_process_adapter", image_process_adapter)
 builder.add_node("vector_files", vector_files)
 
-
 builder.set_entry_point("init_node")
+
+
 builder.add_edge("init_node", "get_files")
 builder.add_edge("get_files", "vector_files")
-builder.add_edge("vector_files", "parse_user_info")
+builder.add_edge("vector_files", "image_process_adapter")
+builder.add_edge("image_process_adapter", "parse_user_info")
 builder.add_conditional_edges("parse_user_info", check_key_info)
 builder.add_edge("update_state", END)
 

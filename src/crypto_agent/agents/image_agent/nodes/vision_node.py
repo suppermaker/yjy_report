@@ -3,21 +3,25 @@ import json
 import time
 import asyncio
 import re
+from typing import List
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableConfig
-from ..utils.extractor import extract_all_images_from_message
 from ..core.processor import call_qwen_vl
+from ..utils.extractor import extract_all_images_from_message, extract_images_from_local_file
 
-# --- 配置区 ---
+# ================= 配置区域 =================
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-# 创建一个专门存历史记录的文件夹
 STORAGE_DIR = os.path.join(BASE_DIR, "sessions_data")
 os.makedirs(STORAGE_DIR, exist_ok=True)
-
-# 24小时未更新的文件将被清理
 MAX_FILE_AGE_SECONDS = 24 * 60 * 60
 
-# --- 中文翻译映射 ---
+# 路径搜寻候选目录
+CANDIDATE_UPLOAD_DIRS = [
+    "/home/xidian/open-webui-data/uploads",
+    "/home/xidian/zxe/CryptoAgent/data/uploads",
+    "/app/backend/data/uploads",
+]
+
 READABLE_NAMES = {
     "var_2_2_images": "🗺️ 网络拓扑图 (2.2章节)",
     "var_3_2_3_images": "🔌 测评工具接入点 (3.2.3章节)",
@@ -29,7 +33,7 @@ READABLE_NAMES = {
     "var_A_6_images": "🏷️ 资产标签 / 设备列表 (附录A.6)",
     "var_A_7_images": "💾 介质管理 (附录A.7)",
     "var_A_8_images": "🧵 线路铺设 / 配线架 (附录A.8)",
-    "var_B_1_images": "👥 人员管理 / 访客记录 (附录.1)",
+    "var_B_1_images": "👥 人员管理 / 访客记录 (附录B.1)",
     "var_B_2_images": "🎓 培训记录 / 考核试卷 (附录B.2)",
     "var_B_3_images": "🏗️ 建设管理 / 合同方案 (附录B.3)",
     "var_B_4_images": "🛠️ 运维管理记录 (附录B.4)",
@@ -38,116 +42,146 @@ READABLE_NAMES = {
 }
 
 
+# ================= 辅助函数 =================
 def get_session_file_path(thread_id: str) -> str:
-    """根据 thread_id 生成独立的文件路径"""
-    # 清洗文件名，防止非法字符 (比如有人传了 '../../hack')
-    safe_id = re.sub(r'[^a-zA-Z0-9_\-]', '_', thread_id)
-    if not safe_id:
-        safe_id = "default_user"
+    safe_id = re.sub(r'[^a-zA-Z0-9_\-]', '_', thread_id) or "default_user"
     return os.path.join(STORAGE_DIR, f"{safe_id}.json")
 
 
 def load_session_data(file_path: str) -> dict:
-    """加载指定用户的历史"""
-    if not os.path.exists(file_path):
-        return {}
-
+    if not os.path.exists(file_path): return {}
     try:
-        # 顺便检查是否过期，过期则删除
         if time.time() - os.path.getmtime(file_path) > MAX_FILE_AGE_SECONDS:
-            print(f"🧹 [自动清理] 会话过期: {os.path.basename(file_path)}")
             os.remove(file_path)
             return {}
-
         with open(file_path, "r", encoding="utf-8") as f:
             return json.load(f)
-    except Exception as e:
-        print(f"❌ 读取文件出错: {e}")
+    except:
         return {}
 
 
 def save_session_data(file_path: str, data: dict):
-    """保存指定用户的历史"""
     try:
         with open(file_path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
-        print(f"💾 [独立存储] 已写入: {os.path.basename(file_path)}")
     except Exception as e:
         print(f"❌ 写入失败: {e}")
 
 
+def _resolve_file_path(file_info: dict) -> str:
+    raw_path = file_info.get("path")
+    file_id = file_info.get("id", "")
+    filename = file_info.get("filename", "") or file_info.get("name", "")
+
+    if raw_path and os.path.exists(raw_path): return raw_path
+
+    possible_names = []
+    if file_id and filename: possible_names.append(f"{file_id}_{filename}")
+    if file_id: possible_names.append(file_id)
+    if filename: possible_names.append(filename)
+
+    for search_dir in CANDIDATE_UPLOAD_DIRS:
+        if not os.path.exists(search_dir): continue
+        for name in possible_names:
+            full_path = os.path.join(search_dir, name)
+            if os.path.exists(full_path): return full_path
+    return None
+
+
+# ================= 主逻辑 Node =================
 async def vision_node(state, config: RunnableConfig):
-    """
-    【分户存储版】每个用户一个文件，互不干扰
-    """
-    # 1. 获取会话ID
     thread_id = config.get("configurable", {}).get("thread_id", "default_user")
     print(f"\n======== [Vision Node] Thread: {thread_id} ========")
 
-    # 2. 计算专属文件路径
     session_file = get_session_file_path(thread_id)
-
-    # 3. 加载该用户的专属数据
     current_storage = load_session_data(session_file)
 
-    # 打印当前库存
-    count = sum(len(v) for v in current_storage.values())
-    print(f"📚 用户历史库存: {count} 张")
+    all_images = []
+    # 标记：是否包含文档任务
+    is_document_task = False
 
-    # 4. 提取新图片
-    messages = state.get("messages", [])
-    if not messages: return {"messages": [AIMessage(content="无消息")]}
+    # 1. 聊天记录提取
+    if state.get("messages"):
+        chat_imgs = extract_all_images_from_message(state["messages"][-1].content)
+        if chat_imgs: all_images.extend(chat_imgs)
 
-    last_msg = messages[-1]
-    image_list = extract_all_images_from_message(last_msg.content)
+    # 2. 文档文件提取
+    items_to_process = []
+    processed = state.get("file_content", [])
+    if isinstance(processed, list):
+        items_to_process.extend([i for i in processed if isinstance(i, dict)])
 
-    if not image_list:
+    raw_list = state.get("file_list", [])
+    if isinstance(raw_list, dict) and "files" in raw_list:
+        raw_list = raw_list["files"]
+    elif not isinstance(raw_list, list):
+        raw_list = [raw_list] if raw_list else []
+
+    processed_ids = {i.get("id") for i in items_to_process if i.get("id")}
+    for item in raw_list:
+        if isinstance(item, dict) and item.get("id") not in processed_ids:
+            items_to_process.append(item)
+
+    if items_to_process:
+        is_document_task = True  # 标记为文档任务
+        print(f"📂 扫描文档: {len(items_to_process)} 个文件信息")
+        for file_info in items_to_process:
+            real_path = _resolve_file_path(file_info)
+            if real_path:
+                print(f"📖 读取文件: {os.path.basename(real_path)}")
+                doc_imgs = extract_images_from_local_file(real_path)
+                if doc_imgs:
+                    all_images.extend(doc_imgs)
+                    print(f"   => 提取图片: {len(doc_imgs)} 张")
+
+    if not all_images:
         print("📭 无新图片")
         return {"report_images": current_storage}
 
-    print(f"📸 正在分析 {len(image_list)} 张新图片...")
-
-    # 5. AI 分析
-    tasks = [asyncio.to_thread(call_qwen_vl, img) for img in image_list]
+    # 3. AI 分析
+    print(f"📸 开始分析 {len(all_images)} 张图片...")
+    tasks = [asyncio.to_thread(call_qwen_vl, img) for img in all_images]
     results = await asyncio.gather(*tasks)
 
-    # 6. 处理结果
+    # 4. 处理与存储
     new_added = 0
     output_details = []
 
-    for i, (img_b64, res) in enumerate(zip(image_list, results)):
+    for i, (img_b64, res) in enumerate(zip(all_images, results)):
         if "error" in res:
-            output_details.append(f"❌ 图片 {i + 1}: 分析失败 - {res['error']}")
+            if not is_document_task:  # 仅在非文档模式下记录详细错误到输出
+                output_details.append(f"❌ 图片 {i + 1}: 分析失败")
             continue
 
         target_var = res.get('target_variable', 'var_attachments_images')
         description = res.get('description', '无描述')
 
-        # 存入数据
-        image_obj = {"img": img_b64, "txt": description}
-        if target_var not in current_storage:
-            current_storage[target_var] = []
-        current_storage[target_var].append(image_obj)
+        if target_var not in current_storage: current_storage[target_var] = []
+        current_storage[target_var].append({"img": img_b64, "txt": description})
         new_added += 1
 
-        # 生成人话描述
-        readable_title = READABLE_NAMES.get(target_var, target_var)
+        # 准备输出文案
         output_details.append(
-            f"🖼️ **图片 {i + 1} 分析完成**\n"
-            f"> **归档位置**: `{readable_title}`\n"
-            f"> **内容识别**: {description}"
+            f"🖼️ **图片 {i + 1}** -> `{READABLE_NAMES.get(target_var, target_var)}`\n"
+            f"> {description}"
         )
 
-    # 7. 写回专属文件
+    # 5. 落盘保存
     save_session_data(session_file, current_storage)
 
-    # 8. 返回
-    if new_added > 0:
-        final_response = f"✅ 已成功归档 {new_added} 张图片！\n\n" + "\n\n".join(output_details)
-    else:
-        final_response = "⚠️ 图片未被识别，请重试。"
+    # --- 返回逻辑区分 ---
+    # 如果是文档任务，保持静默（只更新 State，不返回 messages）
+    if is_document_task:
+        print(f"✅ 文档图片已归档 {new_added} 张")
+        return {
+            "report_images": current_storage
+        }
+
+    # 如果是纯图片上传，返回详细汇报
+    response_text = f"✅ 成功归档 {new_added} 张图片！\n\n" + "\n\n".join(
+        output_details) if new_added else "⚠️ 图片未被识别，请重试。"
 
     return {
-        "messages": [AIMessage(content=final_response)],
+        "messages": [AIMessage(content=response_text)],
         "report_images": current_storage
     }
