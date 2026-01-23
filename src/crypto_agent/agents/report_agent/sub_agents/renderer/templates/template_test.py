@@ -5,7 +5,7 @@ import os
 # ================= 配置区域 =================
 # 配置你的 docx 路径
 # TEMPLATE_PATH = "./report_template.docx"
-TEMPLATE_PATH = "./report_template_pic_fulu.docx"
+TEMPLATE_PATH = "./report_template_A1_4.docx"
 # 搜索关键词列表 (可以是多个)
 SEARCH_TERMS = [
 	# "var_4_1_1_1_table_1",
@@ -18,11 +18,23 @@ SEARCH_TERMS = [
 	# "var_4_2_1_1_table_1",
 	# "var_4_2_2_1_table_1",
 	# "var_4_2_3_1_table_1",
-    "var_4_2_4_1_table_1",
-    "var_A_1_table_1",
-    "var_A_1_images",
-    "var_A_2_table_1",
-    "var_A_2_images"
+    # "var_4_2_4_1_table_1",
+    # "var_A_1_table_1",
+    # "var_A_1_images",
+    # "var_A_2_table_1",
+    # "var_A_2_images",
+    "var_A_3_table_1",
+    "var_A_3_images",
+    "var_A_4_table_1",
+    "var_A_4_images",
+    "var_A_5_table_1",
+    "var_A_5_images",
+    "var_A_6_table_1",
+    "var_A_6_images",
+    "var_A_7_table_1",
+    "var_A_7_images",
+    "var_A_8_table_1",
+    "var_A_8_images",
 
 ]
 # ===========================================
