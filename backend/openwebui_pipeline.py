@@ -7,12 +7,12 @@ import json
 class Pipeline:
     class Valves(BaseModel):
         # 你的 Server 地址
-        BACKEND_URL: str = Field(default="http://172.18.12.6:8000")
+        BACKEND_URL: str = Field(default="http://172.18.12.6:8006")
 
     def __init__(self):
         self.valves = self.Valves()
-        self.id = "LangGraph Agent (Stream)"
-        self.name = "LangGraph Agent (Stream)"
+        self.id = "LangGraph Agent (zxe)"
+        self.name = "LangGraph Agent (zxe)"
 
     async def on_startup(self):
         print(f"on_startup: {__name__}")

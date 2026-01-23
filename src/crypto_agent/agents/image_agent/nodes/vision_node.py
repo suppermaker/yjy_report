@@ -3,9 +3,10 @@ import json
 import time
 import asyncio
 import re
+from typing import List
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableConfig
-from ..utils.extractor import extract_all_images_from_message
+from ..utils.extractor import extract_all_images_from_message, extract_images_from_file_content
 from ..core.processor import call_qwen_vl
 
 # --- 配置区 ---
@@ -29,7 +30,7 @@ READABLE_NAMES = {
     "var_A_6_images": "🏷️ 资产标签 / 设备列表 (附录A.6)",
     "var_A_7_images": "💾 介质管理 (附录A.7)",
     "var_A_8_images": "🧵 线路铺设 / 配线架 (附录A.8)",
-    "var_B_1_images": "👥 人员管理 / 访客记录 (附录.1)",
+    "var_B_1_images": "👥 人员管理 / 访客记录 (附录B.1)",
     "var_B_2_images": "🎓 培训记录 / 考核试卷 (附录B.2)",
     "var_B_3_images": "🏗️ 建设管理 / 合同方案 (附录B.3)",
     "var_B_4_images": "🛠️ 运维管理记录 (附录B.4)",
@@ -40,7 +41,6 @@ READABLE_NAMES = {
 
 def get_session_file_path(thread_id: str) -> str:
     """根据 thread_id 生成独立的文件路径"""
-    # 清洗文件名，防止非法字符 (比如有人传了 '../../hack')
     safe_id = re.sub(r'[^a-zA-Z0-9_\-]', '_', thread_id)
     if not safe_id:
         safe_id = "default_user"
@@ -53,7 +53,6 @@ def load_session_data(file_path: str) -> dict:
         return {}
 
     try:
-        # 顺便检查是否过期，过期则删除
         if time.time() - os.path.getmtime(file_path) > MAX_FILE_AGE_SECONDS:
             print(f"🧹 [自动清理] 会话过期: {os.path.basename(file_path)}")
             os.remove(file_path)
@@ -76,9 +75,11 @@ def save_session_data(file_path: str, data: dict):
         print(f"❌ 写入失败: {e}")
 
 
+
+
 async def vision_node(state, config: RunnableConfig):
     """
-    【分户存储版】每个用户一个文件，互不干扰
+    【分户存储版】同时处理聊天图片和文档图片
     """
     # 1. 获取会话ID
     thread_id = config.get("configurable", {}).get("thread_id", "default_user")
@@ -86,36 +87,52 @@ async def vision_node(state, config: RunnableConfig):
 
     # 2. 计算专属文件路径
     session_file = get_session_file_path(thread_id)
-
-    # 3. 加载该用户的专属数据
     current_storage = load_session_data(session_file)
-
-    # 打印当前库存
     count = sum(len(v) for v in current_storage.values())
     print(f"📚 用户历史库存: {count} 张")
 
-    # 4. 提取新图片
+    # --- 核心修改区开始 ---
+    all_images = []
+
+    # 3. 来源 A: 聊天消息中的图片
     messages = state.get("messages", [])
-    if not messages: return {"messages": [AIMessage(content="无消息")]}
+    if messages:
+        last_msg = messages[-1]
+        chat_images = extract_all_images_from_message(last_msg.content)
+        if chat_images:
+            all_images.extend(chat_images)
+            print(f"💬 从聊天记录提取到 {len(chat_images)} 张图片")
 
-    last_msg = messages[-1]
-    image_list = extract_all_images_from_message(last_msg.content)
+    # 4. 来源 B: 文档解析内容中的图片 (关键修改)
+    # 只有当 vector_files 节点运行完，state 里才会有 file_content
+    file_content = state.get("file_content")
+    file_list = state.get("file_list")
+    file = state.get("file")
+    print(file_content)
+    print(file_list)
+    if file_content:
+        doc_images = extract_images_from_file_content(file_content)
+        if doc_images:
+            all_images.extend(doc_images)
+            print(f"📄 从文档内容提取到 {len(doc_images)} 张图片")
 
-    if not image_list:
-        print("📭 无新图片")
+    # --- 核心修改区结束 ---
+
+    if not all_images:
+        print("📭 无新图片 (聊天和文档均无)")
         return {"report_images": current_storage}
 
-    print(f"📸 正在分析 {len(image_list)} 张新图片...")
+    print(f"📸 正在分析 {len(all_images)} 张图片...")
 
-    # 5. AI 分析
-    tasks = [asyncio.to_thread(call_qwen_vl, img) for img in image_list]
+    # 5. AI 分析 (对 all_images 进行处理)
+    tasks = [asyncio.to_thread(call_qwen_vl, img) for img in all_images]
     results = await asyncio.gather(*tasks)
 
     # 6. 处理结果
     new_added = 0
     output_details = []
 
-    for i, (img_b64, res) in enumerate(zip(image_list, results)):
+    for i, (img_b64, res) in enumerate(zip(all_images, results)):
         if "error" in res:
             output_details.append(f"❌ 图片 {i + 1}: 分析失败 - {res['error']}")
             continue
@@ -130,7 +147,6 @@ async def vision_node(state, config: RunnableConfig):
         current_storage[target_var].append(image_obj)
         new_added += 1
 
-        # 生成人话描述
         readable_title = READABLE_NAMES.get(target_var, target_var)
         output_details.append(
             f"🖼️ **图片 {i + 1} 分析完成**\n"

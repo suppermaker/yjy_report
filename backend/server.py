@@ -33,6 +33,9 @@ async def stream(inputs: dict):  # 建议直接用 dict 接收，兼容性最好
     metadata = inputs.get("metadata", {})
     body = inputs.get("original_body", {})
 
+    if not metadata:
+        metadata = inputs.get("__metadata__", {})
+
     print(f"📋 Metadata 内容:\n{json.dumps(metadata, ensure_ascii=False, indent=2)}")
     print(f"📦 Body 内容:\n{json.dumps(body, ensure_ascii=False, indent=2)}")
 
@@ -73,4 +76,4 @@ async def stream(inputs: dict):  # 建议直接用 dict 接收，兼容性最好
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=8006)

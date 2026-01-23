@@ -15,8 +15,8 @@ capabilities = {"research", "coding"}
 
 # --- 节点封装函数 ---
 
-def call_preprocessor(state: ReportState) -> dict:
-    return preprocessor_agent.invoke(state)
+async def call_preprocessor(state: ReportState) -> dict:
+    return await preprocessor_agent.ainvoke(state)
 
 def call_planner(state: ReportState) -> dict:
     return planner_agent.invoke(state)
