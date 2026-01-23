@@ -161,7 +161,7 @@ SEMANTICS_MAP = {
             "item_fields": {
                 "idx": "序号",
                 "name": "用户类型",
-                "v2": "身份鉴别合规情况"
+                "v1": "身份鉴别合规情况"
             },
             "summary_fields": {
                 "total_v1": "身份鉴别-单元结论"
