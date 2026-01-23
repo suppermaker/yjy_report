@@ -94,10 +94,11 @@ def extract_text_from_content(content):
         return "\n".join(t for t in texts if t)
     return str(content)
 def parse_user_info(state: ReportState):
-    # print("解析用户信息为JSON：当前状态：", state)
+    # 获取用户文档全文string
     text_message = extract_text_from_content(state["messages"][-1].content)
     file_message = state.get("file_content", [])
     file_text = "\n\n".join((item.get("data") or {}).get("content", "") for item in file_message  if isinstance(item, dict) and (item.get("data") or {}).get("content"))
+    ## 根据key去检索向量化后的用户文档
     # file_text = ""
     # for uid in state.get("file_vector_uri", []):
     #     for key, value in state.get("key_info", []).items():
