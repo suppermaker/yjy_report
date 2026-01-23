@@ -119,6 +119,7 @@ def parse_user_info(state: ReportState):
 *如果一条都不存在，则严格固定输出{{}}；
 *如果部分匹配，则只输出匹配到的key和value，形成json集合，没有匹配到value的key不输出到集合中；
 **注意：只有用户提供的信息确为key对应的value才可以匹配，不允许将key匹配不符合key对应value的值。
+**强制要求：严格输出JSON格式，以'{{'开头，以'}}'结尾，不许输出任何额外不符合JSON格式的字符。
                 """),
             HumanMessage(content=user_message)
         ],
