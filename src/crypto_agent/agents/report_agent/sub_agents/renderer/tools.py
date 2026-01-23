@@ -46,6 +46,9 @@ def _convert_base64_to_image(doc, item_dict, key_name):
     # 校验是否为有效的非空字符串
     if isinstance(base64_val, str) and base64_val.strip():
         try:
+            if "图片" in base64_val:
+                print("⚠️ 图片数据为占位符，跳过转换")
+                return
             # 处理前缀 data:image/png;base64,
             if "base64," in base64_val:
                 base64_val = base64_val.split("base64,")[1]
@@ -55,7 +58,7 @@ def _convert_base64_to_image(doc, item_dict, key_name):
             image_stream = io.BytesIO(image_data)
 
             # 创建 InlineImage 对象 (这里宽度设为 100mm，可按需调整)
-            img_obj = InlineImage(doc, image_stream, width=Mm(100))
+            img_obj = InlineImage(doc, image_stream, width=Mm(150))
             
             # 【原地修改】将字符串替换为对象
             item_dict[key_name] = img_obj
@@ -75,46 +78,81 @@ def get_mock_context():
     BLUE_DOT_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
     return {
         
-        # # 场景 1: 直接位于根目录下的 images
-        # "var_A_1_images": [
-        #     {
-        #         # 测试带前缀的情况
-        #         "img": f"data:image/png;base64,{RED_DOT_B64}", 
-        #         "txt": "现场照片 A (红色)"
-        #     },
-        #     {
-        #         # 测试不带前缀的情况
-        #         "img": BLUE_DOT_B64, 
-        #         "txt": "现场照片 B (蓝色)"
-        #     }
-        # ],
-    # 'var_A_1_table_1': 
-    #     {
-    #     'identity':
-    #         {
-    #             'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
-    #             'score': '0.5'
-    #         },
-    #     'access_integrity': {
-    #             'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
-    #             'score': '0.5'
-    #         },
-    #     'surveillance_integrity': {
-    #         'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
-    #         'score': '0.5'
-    #     }},
-        # "var_A_2_images": [
-        #     {
-        #         # 测试带前缀的情况
-        #         "img": f"data:image/png;base64,{RED_DOT_B64}", 
-        #         "txt": "现场照片 A (红色)"
-        #     },
-        #     {
-        #         # 测试不带前缀的情况
-        #         "img": BLUE_DOT_B64, 
-        #         "txt": "现场照片 B (蓝色)"
-        #     }
-        # ],
+        # 场景 1: 直接位于根目录下的 images
+        "var_A_1_images": [
+            {
+                # 测试带前缀的情况
+                "img": f"暂无图片", 
+                "txt": ""
+            },
+            {
+                # 测试不带前缀的情况
+                "img": "暂无图片", 
+                "txt": ""
+            }
+        ],
+    'var_A_1_table_1': 
+        {
+        'identity':
+            {
+                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
+                'score': '0.5'
+            },
+        'access_integrity': {
+                'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
+                'score': '0.5'
+            },
+        'surveillance_integrity': {
+            'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
+            'score': '0.5'
+        }},
+        "var_A_2_images": [
+            {
+                # 测试带前缀的情况
+                "img": "暂无图片", 
+                "txt": ""
+            },
+        ],
+        "var_A_3_images": [
+            {
+                # 测试带前缀的情况
+                "img": "暂无图片", 
+                "txt": ""
+            }
+        ],
+        "var_A_4_images": [
+            {
+                # 测试带前缀的情况
+                "img": "暂无图片", 
+                "txt": ""
+            },
+        ],
+        "var_A_5_images": [
+            {
+                "img": "暂无图片", 
+                "txt": ""
+            }
+        ],
+        "var_A_6_images": [
+            {
+                "img": "暂无图片", 
+                "txt": ""
+            }
+        ],
+        "var_A_7_images": [
+            {
+                # 测试带前缀的情况
+                "img": "暂无图片", 
+                "txt": ""
+            }
+        ],
+        "var_A_8_images": [
+            {
+                # 测试带前缀的情况
+                "img": "暂无图片", 
+                "txt": ""
+            }
+        ],
         # 'var_A_2_table_1': 
         # {
         # 'identity':

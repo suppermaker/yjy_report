@@ -45,7 +45,7 @@ def node_render(state: ReportState, config: RunnableConfig) -> dict:
     template_path_str = state.get("template_file")
     if not template_path_str:
         base_dir = Path(__file__).parent
-        template_path = base_dir / "templates" / "report_template_4_1.docx"
+        template_path = base_dir / "templates" / "report_template_A1_4.docx"
     else:
         template_path = Path(template_path_str)
 
@@ -56,7 +56,7 @@ def node_render(state: ReportState, config: RunnableConfig) -> dict:
     doc = DocxTemplate(template_path)
 
     render_context = {}
-
+    render_context.update(get_mock_context())
     # -------------------------------------------------------
     # 3. 获取 thread_id 并加载图片数据，处理 Base64 图片
     # -------------------------------------------------------
@@ -70,7 +70,8 @@ def node_render(state: ReportState, config: RunnableConfig) -> dict:
         try:
             with open(image_json_path, "r", encoding="utf-8") as f:
                 saved_images_data = json.load(f)
-                render_context = {**render_context, **saved_images_data}
+                for k, v in saved_images_data.items():
+                    render_context[k] = v
             print(f"📸 已加载图片数据: {image_json_path}")
         except Exception as e:
             print(f"⚠️ 图片数据加载失败: {e}")
@@ -92,12 +93,11 @@ def node_render(state: ReportState, config: RunnableConfig) -> dict:
             with open(generated_content_path, "r", encoding="utf-8") as f:
                 generated_variables = json.load(f)
                 generated_variables = merge_up_one_layer(generated_variables)
-                render_context = {**render_context, **generated_variables}
+                render_context.update(generated_variables)
             print(f"📸 已加载变量文件: {generated_content_path}")
         except Exception as e:
             print(f"⚠️ 变量文件加载失败: {e}")
 
-    render_context = {**render_context, **get_mock_context()} 
     render_context = pre_process_data(render_context)
     # -------------------------------------------------------
     # 5. 配置输出路径
