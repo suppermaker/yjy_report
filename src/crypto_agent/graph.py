@@ -1,5 +1,5 @@
 from __future__ import annotations
-
+from langgraph.checkpoint.memory import MemorySaver
 import logging
 from pathlib import Path
 
@@ -94,5 +94,5 @@ builder.add_conditional_edges(
 )
 
 builder.set_entry_point(MODERATION_GUARD_NODE)
-
-graph = builder.compile()
+checkpointer = MemorySaver()
+graph = builder.compile(checkpointer = checkpointer)

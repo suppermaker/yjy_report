@@ -3,7 +3,7 @@ import re
 import os
 
 # 配置你的路径
-TEMPLATE_PATH = "./report_template.docx"
+TEMPLATE_PATH = "./report_template_A1_4.docx"
 # 搜索关键词（只要是那个表格里有的词就行）
 SEARCH_TERM = "var_4_1_2_1_table_1"
 
