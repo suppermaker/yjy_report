@@ -6,8 +6,8 @@ from transformers import AutoModel, AutoTokenizer
 # 配置
 MODELS = {
     "embedding": "qwen/Qwen3-Embedding-0.6B",  # ModelScope的模型ID
-    "reranker": "qwen/Qwen3-Reranker-0.6B",
-    "guard": "qwen/Qwen3Guard-Gen-0.6B",  # 安全审查模型
+    "reranker": "qwen/Qwen3-Reranker-0.6B"
+    # "guard": "qwen/Qwen3Guard-Gen-0.6B",  # 安全审查模型
 }
 CACHE_DIR = "./workspace/model_cache"
 os.makedirs(CACHE_DIR, exist_ok=True)
