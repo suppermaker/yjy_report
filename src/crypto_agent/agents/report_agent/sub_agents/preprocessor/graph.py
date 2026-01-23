@@ -96,22 +96,29 @@ def extract_text_from_content(content):
 def parse_user_info(state: ReportState):
     # print("解析用户信息为JSON：当前状态：", state)
     text_message = extract_text_from_content(state["messages"][-1].content)
-    # file_message = state.get("file_content", [])
-    # file_text = "\n\n".join((item.get("data") or {}).get("content", "") for item in file_message  if isinstance(item, dict) and (item.get("data") or {}).get("content"))
-    file_text = ""
-    for uid in state.get("file_vector_uri", []):
-        for key, value in state.get("key_info", []).items():
-            res = query(uid, key, 1)
-            content = res[0][0].page_content if res else ""
-            file_text += f"{key}: "
-            file_text += content + "\n\n"
+    file_message = state.get("file_content", [])
+    file_text = "\n\n".join((item.get("data") or {}).get("content", "") for item in file_message  if isinstance(item, dict) and (item.get("data") or {}).get("content"))
+    # file_text = ""
+    # for uid in state.get("file_vector_uri", []):
+    #     for key, value in state.get("key_info", []).items():
+    #         res = query(uid, key, 1)
+    #         content = res[0][0].page_content if res else ""
+    #         file_text += f"{key}: "
+    #         file_text += content + "\n\n"
+    
     print("检索完毕：", file_text)
     # file_text = str(query("系统名称"))
     user_message = file_text + "\n" + text_message
     ret = model.invoke(
         [
             SystemMessage(
-                content=f'你是一个密码测评信息抽取专家，用户将提供给你被测系统的相关信息，请从用户提供的信息中提取是否存在规定的信息：{state["key_info"].keys()}，如果存在，则输出key, value的JSON(直接输出花括号，不要以Markdown格式的JSON输出)，如果不存在，则输出空JSON'),
+                content=f"""
+*你是密码测评信息抽取专家，作为商用密码应用安全性评估工作的前置处理，用户将提供给你被测系统的相关信息，你负责从用户提供的信息中提取是否存在规定的信息：{state["key_info"].keys()}，
+*如果用户提供的信息中存在对应字段的值，则输出存在的字段的{{key, value}}的JSON(直接输出花括号，不要以Markdown格式的JSON输出)；
+*如果一条都不存在，则严格固定输出{{}}；
+*如果部分匹配，则只输出匹配到的key和value，形成json集合，没有匹配到value的key不输出到集合中；
+**注意：只有用户提供的信息确为key对应的value才可以匹配，不允许将key匹配不符合key对应value的值。
+                """),
             HumanMessage(content=user_message)
         ],
         config={"callbacks": []},

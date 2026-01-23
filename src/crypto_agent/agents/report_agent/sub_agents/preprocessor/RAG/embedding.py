@@ -43,7 +43,7 @@ if __name__ == "__main__":
         text = input("向量化数据：")
         embedding(text)
     else:
-        # uri = input()
+        uri = input("向量库地址：")
         q = input("查询条件：")
-        # print(query(q))
-        query(q)
+        print(query(uri, q))
+        # query(q)

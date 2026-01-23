@@ -1,7 +1,7 @@
 from langgraph.graph import StateGraph, END
 from langchain_core.messages import AIMessage
 from .state import ReportState
-from langgraph.checkpoint.memory import MemorySaver
+
 # 导入所有子智能体的 CompiledGraph
 from .sub_agents.preprocessor.graph import agent as preprocessor_agent
 from .sub_agents.planner.graph import agent as planner_agent
@@ -44,7 +44,7 @@ def route_after_preprocess(state: ReportState) -> str:
 
 # --- 构建主图 ---
 workflow = StateGraph(ReportState)
-memory = MemorySaver()
+
 # 1. 注册节点
 workflow.add_node("preprocessor", call_preprocessor)
 workflow.add_node("planner", call_planner)
@@ -68,4 +68,4 @@ workflow.add_edge("renderer", "auditor")
 workflow.add_edge("auditor", END)
 
 # 3. 导出最终智能体
-agent = workflow.compile(checkpointer=memory, name="Report Generation Expert")
+agent = workflow.compile()
