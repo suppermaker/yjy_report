@@ -1,80 +1,113 @@
-from typing import Optional, List, Dict, Any
-import re
+import fitz  # PyMuPDF
+import docx
+import base64
+import os
+import io
+from typing import List
 
+
+# --- 原有的消息提取逻辑保持不变 ---
 def extract_all_images_from_message(message_content) -> List[str]:
-    """
-    从消息内容中提取所有图片的Base64数据列表
-    """
+    """保持你原有的代码不变"""
     images = []
+    if not message_content: return images
 
-    if not message_content:
-        return images
-
-    # 1. 处理列表格式 (OpenWebUI/OpenAI 标准格式)
     if isinstance(message_content, list):
         for item in message_content:
             if isinstance(item, dict):
-                # case 1: type: image_url
                 if item.get('type') == 'image_url':
                     url = item.get('image_url', {}).get('url', '')
                     if url and url.startswith('data:image'):
                         images.append(url)
-                # case 2: direct key 'image'
                 elif 'image' in item:
                     img_data = item.get('image')
                     if img_data:
                         images.append(img_data)
-
-    # 2. 处理字典格式 (单个图片对象)
     elif isinstance(message_content, dict):
         if message_content.get('type') == 'image_url':
             url = message_content.get('image_url', {}).get('url', '')
             if url and url.startswith('data:image'):
                 images.append(url)
-
-    # 3. 处理纯字符串格式 (通常不建议发长Base64字符串，但为了兼容)
     elif isinstance(message_content, str):
         if message_content.startswith('data:image'):
             images.append(message_content)
-
     return images
 
 
-def extract_images_from_file_content(file_content_list: list) -> list[str]:
-    """
-    从 state['file_content'] (API返回的JSON列表) 中提取图片
-    """
+# --- 新增：文档图片提取核心逻辑 ---
+
+def _bytes_to_base64_data_uri(image_bytes, mime_type="image/jpeg"):
+    """辅助函数：二进制转 Base64 Data URI"""
+    b64_str = base64.b64encode(image_bytes).decode("utf-8")
+    return f"data:{mime_type};base64,{b64_str}"
+
+
+def extract_images_from_pdf(file_path: str) -> List[str]:
+    """从 PDF 提取所有图片"""
     images = []
-    if not file_content_list or not isinstance(file_content_list, list):
-        return images
+    try:
+        doc = fitz.open(file_path)
+        for page_index in range(len(doc)):
+            page = doc[page_index]
+            image_list = page.get_images()
 
-    print(f"🔍 正在从 {len(file_content_list)} 个文件解析结果中搜索图片...")
+            for img_index, img in enumerate(image_list):
+                xref = img[0]
+                base_image = doc.extract_image(xref)
+                image_bytes = base_image["image"]
+                ext = base_image["ext"]  # e.g., 'jpeg', 'png'
 
-    # 简单的递归搜索或者特定字段搜索
-    # 假设图片可能在 'images' 字段，或者混在 'content' 文本中的 markdown data URI
+                # 过滤太小的图标（可选，例如小于1KB的忽略）
+                if len(image_bytes) < 1024:
+                    continue
 
-    # 正则匹配 markdown 图片: ![...](data:image/...)
-    # 或者直接匹配 base64 字符串 (根据你的API返回结构调整)
-    img_pattern = re.compile(r'(data:image/[^;]+;base64,[a-zA-Z0-9+/=]+)')
-
-    for item in file_content_list:
-        if not isinstance(item, dict): continue
-
-        # 1. 尝试直接查找 data 里的 images 列表 (如果API有返回)
-        data = item.get("data", {})
-        if "images" in data and isinstance(data["images"], list):
-            for img in data["images"]:
-                if isinstance(img, str) and img.startswith("data:image"):
-                    images.append(img)
-
-        # 2. 尝试从 content 文本中正则提取 Base64
-        content = data.get("content", "")
-        if content:
-            found = img_pattern.findall(content)
-            if found:
-                print(f"📄 在文档内容中发现 {len(found)} 张内嵌图片")
-                images.extend(found)
-
-        # 3. 如果 API 把图片放在 parsed_result 之类的其他字段，请在这里补充逻辑
-
+                mime = f"image/{ext}"
+                data_uri = _bytes_to_base64_data_uri(image_bytes, mime)
+                images.append(data_uri)
+                print(
+                    f"📄 [PDF] 提取图片: Page {page_index + 1}, Image {img_index + 1}, Size {len(image_bytes) // 1024}KB")
+    except Exception as e:
+        print(f"❌ PDF 解析失败: {e}")
     return images
+
+
+def extract_images_from_docx(file_path: str) -> List[str]:
+    """从 Word (.docx) 提取所有图片"""
+    images = []
+    try:
+        doc = docx.Document(file_path)
+        # Word 中的图片存储在 relationships 中
+        for rel in doc.part.rels.values():
+            if "image" in rel.target_ref:
+                image_bytes = rel.target_part.blob
+                content_type = rel.target_part.content_type  # e.g. image/png
+
+                if len(image_bytes) < 1024: continue
+
+                data_uri = _bytes_to_base64_data_uri(image_bytes, content_type)
+                images.append(data_uri)
+        print(f"📄 [Docx] 提取图片: 共 {len(images)} 张")
+    except Exception as e:
+        print(f"❌ Docx 解析失败: {e}")
+    return images
+
+
+def extract_images_from_local_file(file_path: str) -> List[str]:
+    """统一入口：根据后缀分发处理"""
+    if not os.path.exists(file_path):
+        print(f"⚠️ 文件不存在: {file_path}")
+        return []
+
+    ext = os.path.splitext(file_path)[1].lower()
+
+    if ext == ".pdf":
+        return extract_images_from_pdf(file_path)
+    elif ext in [".docx", ".doc"]:
+        return extract_images_from_docx(file_path)
+    elif ext in [".jpg", ".jpeg", ".png", ".bmp", ".webp"]:
+        # 如果上传的是纯图片文件，也直接读入
+        with open(file_path, "rb") as f:
+            mime = "image/png" if ext == ".png" else "image/jpeg"
+            return [_bytes_to_base64_data_uri(f.read(), mime)]
+
+    return []
