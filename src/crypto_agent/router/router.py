@@ -1,7 +1,8 @@
 import logging
 import os
+from typing import Annotated, Optional
 from typing import Annotated, Awaitable, Iterable, Literal, get_args, Callable
-
+from pydantic import BaseModel, ConfigDict
 from langchain_core.messages import AnyMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_openai import ChatOpenAI
@@ -10,14 +11,18 @@ from pydantic import BaseModel, Field, create_model
 
 from crypto_agent.types import AgentCapability, CryptoSubAgent
 from crypto_agent.router.sub_agent_registry import SubAgentRegistry
-
+from typing import List, Dict, Any, TypedDict, Annotated
 logger = logging.getLogger(__name__)
 
 
 class RouterState(BaseModel):
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
     messages: Annotated[list[AnyMessage], add_messages]
     required_capability: AgentCapability | None = None
     route_target: str | None = None
+
     moderation_action: Literal["allow", "block"] | None = None
     moderation_label: str | None = None
     moderation_categories: tuple[str, ...] | None = None
@@ -25,6 +30,22 @@ class RouterState(BaseModel):
     moderation_message: str | None = None
     moderation_blocked_last_turn: bool = False
     moderation_block_count: int = 0
+
+    # 各子Agent需要持久化维护的信息
+    key_info: Optional[dict] = None
+    file_list: Optional[dict] = None
+    file_content: Optional[list] = None
+    file_vector_uri: Optional[list] = None
+    # messages: Annotated[list[AnyMessage], add_messages]
+    # required_capability: AgentCapability | None = None
+    # route_target: str | None = None
+    # moderation_action: Literal["allow", "block"] | None = None
+    # moderation_label: str | None = None
+    # moderation_categories: tuple[str, ...] | None = None
+    # moderation_details: str | None = None
+    # moderation_message: str | None = None
+    # moderation_blocked_last_turn: bool = False
+    # moderation_block_count: int = 0
 
 
 capability_router_prompt_template = ChatPromptTemplate.from_messages(
