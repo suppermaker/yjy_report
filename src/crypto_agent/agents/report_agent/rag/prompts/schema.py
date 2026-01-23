@@ -43,7 +43,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
 
     # === A.3 设备和计算安全 ===
     "appendix_a_3": ChapterSchema(
-        prompts=["prompt_appendix_a3"],
+        prompts=["prompt_A_3_table1"],
         key_info_filter=[
             "系统名称",
             "服务器部署",
@@ -59,7 +59,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
 
     # === A.4 应用和数据安全 ===
     "appendix_a_4": ChapterSchema(
-        prompts=["prompt_appendix_a4"],
+        prompts=["prompt_A_4_table1"],
         key_info_filter=[
             "系统名称",
             "主要功能",
@@ -75,7 +75,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
     ),
     # === A.5 管理制度 ===
     "appendix_a_5": ChapterSchema(
-        prompts=["prompt_appendix_a5"],
+        prompts=["prompt_A_5_table1"],
         key_info_filter=[
             "系统名称",
             "全套密码安全管理制度",
@@ -88,7 +88,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
 
     # === A.6 人员管理 ===
     "appendix_a_6": ChapterSchema(
-        prompts=["prompt_appendix_a6"],
+        prompts=["prompt_A_6_table1"],
         key_info_filter=[
             "系统名称",
             "全套密码安全管理制度"
@@ -99,7 +99,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
 
     # === A.7 建设运行 ===
     "appendix_a_7": ChapterSchema(
-        prompts=["prompt_appendix_a7"],
+        prompts=["prompt_A_7_table1"],
         key_info_filter=[
             "系统名称",
             "全套密码安全管理制度",
@@ -111,7 +111,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
 
     # === A.8 应急处置 ===
     "appendix_a_8": ChapterSchema(
-        prompts=["prompt_appendix_a8"],
+        prompts=["prompt_A_8_table1"],
         key_info_filter=[
             "系统名称",
             "全套密码安全管理制度"

@@ -67,8 +67,8 @@ def node_write(state: ReportState, config:RunnableConfig) -> dict:
             dep_msg = writer_tools.format_dependency_context(all_data, schema.dep_chapters)
             if not dep_msg and schema.dep_chapters:
                 print(f"    [Warn] {chap_id} 缺少依赖数据，生成可能受影响")
-            print("==================依赖的前序章节数据")
-            print(dep_msg)
+            # print("==================依赖的前序章节数据")
+            # print(dep_msg)
             context += dep_msg
         
         # A.2 注入一致性记忆上下文（确保结论一致性）
