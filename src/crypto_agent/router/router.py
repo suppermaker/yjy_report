@@ -33,7 +33,7 @@ class RouterState(BaseModel):
 
     # 各子Agent需要持久化维护的信息
     key_info: Optional[dict] = None
-    file_list: Optional[dict] = None
+    file_list: Optional[list] = None
     file_content: Optional[list] = None
     file_vector_uri: Optional[list] = None
     # messages: Annotated[list[AnyMessage], add_messages]

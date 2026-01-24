@@ -8,7 +8,7 @@ embeddings = DashScopeEmbeddings(
     model="text-embedding-v3",
     dashscope_api_key="sk-a628de6cb26f4fc08f173b87702c9009"
 )
-def embedding(content: str):
+def embedding(uri: str, content: str):
     # 初始化并创建本地 Milvus 向量库
     text_splitter = RecursiveCharacterTextSplitter(
         chunk_size=100,       # 每个切片大约 500 字符
@@ -16,15 +16,15 @@ def embedding(content: str):
         separators=["\n\n", "\n", "。", "！", "，", ""] # 优先按段落切，不行再按句切
     )
     chunks = text_splitter.split_text(content)
-    uid = uuid.uuid4().hex[:12]
+    # uid = uuid.uuid4().hex[:12]
     vector_db = Milvus.from_texts(
         texts=chunks,
         embedding=embeddings,
-        connection_args={"uri": f"milvus_{uid}.db"},
+        connection_args={"uri": f"{uri}.db"},
         collection_name="security_knowledge",
         drop_old=True, 
     )
-    return f"milvus_{uid}.db"
+    return f"{uri}.db"
 def query(uri: str, query: str, k = 3):
     vector_db = Milvus(
         embedding_function=embeddings,

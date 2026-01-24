@@ -193,3 +193,4 @@ backend/me/
 src/crypto_agent/agents/image_agent/nodes/sessions_data
 src/crypto_agent/agents/report_agent/sub_agents/writer/output/
 milvus_*.db
+*-*.db

@@ -43,35 +43,34 @@ def static_get_files(message: SystemMessage) -> dict[str, any]:
 
 def get_files(state: ReportState):
     print("解析文档列表中...")
-    ret = []
-    # seen = set()
+    print("debug: messages:", state.get("messages", []))
+    files = state.get("file_list", [])
     for message in state.get("messages", []):
         if isinstance(message, SystemMessage):
-            data = static_get_files(message)
-            # # 以 file_id 元组作为去重键
-            # key = tuple((f.get("type"), f.get("id")) for f in data.get("files", []) if isinstance(f, dict))
-            # if key in seen:
-            #     continue
-            # seen.add(key)
-            print(data)
-            # seen = eval(seen)
-            # return {"file_list": seen}
-            return {"file_list": data}
+            data = static_get_files(message).get("files", [])
+            for f in data:
+                if f not in files:
+                    files.append(f)
+            # print(data)
+    print("file_list:", files)
+    return {"file_list": files}
     
 def vector_files(state: ReportState):
     print("向量化文件中...")
     # 通过代理获取用户解析后的文档内容
     FILE_API = "http://172.18.12.6:8106/get_file_info"
-    if "file_list" in state:
-        file_api_result = requests.get(FILE_API, params = {"ids": [k.get("id") for k in state["file_list"].get("files")]})
+    if state.get("file_list", []) != []:
+        file_api_result = requests.get(FILE_API, params = {"ids": [k.get("id") for k in state["file_list"]]})
         print(file_api_result.json())
         # 将正文内容进行向量化存储
-        uri = []
-        for f in file_api_result.json():
-            uri.append(embedding(f.get("data").get("content")))
+        uris = state.get("file_vector_uri", [])
         
+        for f in file_api_result.json():
+            uri = f.get("id")[:12]
+            if(uri not in uris):
+                uris.append(embedding(uri, f.get("data").get("content")))
         print("向量化结束...") 
-        return {"file_content": file_api_result.json(), "file_vector_uri": uri}
+        return {"file_content": file_api_result.json(), "file_vector_uri": uris}
 def extract_text_from_content(content):
     # content 可能是 str 或 list(多模态parts) 或其他
     if content is None:
@@ -131,8 +130,25 @@ def parse_user_info(state: ReportState):
     try:
         ret_message = json.loads(cleaned_content)
     except:
-        print("json解析出错，使用默认值")
-        ret_message = {}
+        # print("json解析出错，使用默认值")
+        # 解析出错，调用大模型对错误格式进行处理
+        ret = model.invoke(
+        [
+            SystemMessage(
+                content=f"""
+*你是信息格式化处理专家，负责将用户提供的信息格式化为标准的JSON格式。现用户提供的信息为非规范的JSON格式，请你将其修改为正确的规范的JSON格式。
+*不要修改用户的JSON内部的内容，你只被允许做格式规范化，将JSON外部的无关内容删除
+**强制要求：严格输出JSON格式，以'{{'开头，以'}}'结尾，不许输出任何额外不符合JSON格式的字符。
+                """),
+            HumanMessage(content=cleaned_content)
+        ],
+        config={"callbacks": []},
+    )
+        cleaned_content = ret.content.replace("```json", "").replace("```", "").strip()
+        try:
+            ret_message = json.loads(cleaned_content)
+        except:
+            ret_message = {}
     for key, val in ret_message.items():
         if key in state["key_info"] and state["key_info"][key] is None:
             state["key_info"][key] = val
@@ -152,7 +168,7 @@ def ask_user(state: ReportState):
             HumanMessage(content=f"""[need_ask]:{need_ask}""")
         ]
     )
-    return {"messages": state["messages"] + [ret_ask] }
+    return {"messages": [ret_ask] }
 def check_key_info(state: ReportState):
     for key,val in state["key_info"].items():
         if val is None:
@@ -194,7 +210,7 @@ def init_node(state: ReportState):
     for k, v in default_key_info.items():
         state["key_info"].setdefault(k, v)
     # state["info_end"] = False
-    print("state[key_info]--------------", state["key_info"])
+    # print("state[key_info]--------------", state["key_info"])
     return {"key_info": state["key_info"], "info_end": False}
 
 
