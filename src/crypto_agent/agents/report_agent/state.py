@@ -39,7 +39,4 @@ class ReportState(TypedDict):
 
     info_end: bool
 
-    # --- 一致性记忆 ---
-    consistency_memory: Dict[str, str]  # 章节ID: 核心结论摘要
-
 
