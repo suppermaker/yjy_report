@@ -46,9 +46,9 @@ def node_write(state: ReportState, config:RunnableConfig) -> dict:
     full_info = state.get("key_info", {})
     
     # 3. 初始化一致性记忆（支持恢复历史记忆）
-    memory_data = state.get("consistency_memory", {})
-    memory = ConsistencyMemory.from_dict(memory_data) if memory_data else ConsistencyMemory()
-    print(f"[Agent 3: Writer] 一致性记忆初始化，已有 {len(memory)} 条记录")
+    # memory_data = state.get("consistency_memory", {})
+    # memory = ConsistencyMemory.from_dict(memory_data) if memory_data else ConsistencyMemory()
+    # print(f"[Agent 3: Writer] 一致性记忆初始化，已有 {len(memory)} 条记录")
     
     # 4. 循环生成
     for chapter in plan:
@@ -72,11 +72,11 @@ def node_write(state: ReportState, config:RunnableConfig) -> dict:
             context += dep_msg
         
         # A.2 注入一致性记忆上下文（确保结论一致性）
-        memory_context = memory.get_context()
-        if memory_context:
-            print("==================一致性记忆上下文")
-            print(memory_context[:200] + "..." if len(memory_context) > 200 else memory_context)
-            context += f"\n{memory_context}\n"
+        # memory_context = memory.get_context()
+        # if memory_context:
+        #     print("==================一致性记忆上下文")
+        #     print(memory_context[:200] + "..." if len(memory_context) > 200 else memory_context)
+        #     context += f"\n{memory_context}\n"
             
         # B. 执行 LLM
         chap_result = {}
@@ -113,15 +113,15 @@ def node_write(state: ReportState, config:RunnableConfig) -> dict:
                 json.dump(all_data, f, ensure_ascii=False, indent=2)
             
             # C.1 更新一致性记忆（LLM 提取核心结论）
-            memory.add(chap_id, chap_result)
-            print(f"    [Memory] 章节 {chap_id} 结论已记录到一致性记忆")
+            # memory.add(chap_id, chap_result)
+            # print(f"    [Memory] 章节 {chap_id} 结论已记录到一致性记忆")
         else:
             print(f"    [Warn] 章节 {chap_id} 未生成有效数据")
         
     # 5. 返回结果（包含更新后的记忆）
     return {
-        "generated_data_path": data_path,
-        "consistency_memory": memory.to_dict()
+        "generated_data_path": data_path
+        # "consistency_memory": memory.to_dict()
     }
 
 workflow = StateGraph(ReportState)
