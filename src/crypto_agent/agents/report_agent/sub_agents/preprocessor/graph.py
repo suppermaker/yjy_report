@@ -29,17 +29,19 @@ model = ChatOpenAI(
 def static_get_files(message: SystemMessage) -> dict[str, any]:
     content = message.content
     if not isinstance(content, str) or not content:
-        raise ValueError("SystemMessage.content为空或不是字符串，无法解析openwebui_files。")
+        # raise ValueError("SystemMessage.content为空或不是字符串，无法解析openwebui_files。")
+        return {}
 
     m = _OPENWEBUI_PATTERN.search(content)
     if not m:
-        raise ValueError("未找到<openwebui_files>...</openwebui_files> 块。")
-
+        # raise ValueError("未找到<openwebui_files>...</openwebui_files> 块。")
+        return {}
     json_text = m.group(1).strip()
     try:
         return json.loads(json_text)
     except json.JSONDecodeError as e:
-        raise ValueError(f"openwebui_files JSON解析失败: {e}") from e
+        # raise ValueError(f"openwebui_files JSON解析失败: {e}") from e
+        return {}
 
 def get_files(state: ReportState):
     print("解析文档列表中...")
@@ -150,18 +152,28 @@ def parse_user_info(state: ReportState):
         except:
             ret_message = {}
     for key, val in ret_message.items():
-        if key in state["key_info"] and state["key_info"][key] is None:
+        # if key in state["key_info"] and state["key_info"][key] is None:
+        if key in state["key_info"]: # 允许用户更新之前的系统信息
             state["key_info"][key] = val
     return {"key_info": state["key_info"]}
-def update_state(state: ReportState):
+
+def update_state(state: ReportState, config: RunnableConfig):
+    thread_id = config.get("configurable", {}).get("thread_id")
     # 查询当前对话是否存在在线维护记录
-
-    # 无记录 -> 发送初始化数据，获取返回值，引导用户在线维护，不更新info_end
-
-    # 有记录 -> 获取接口数据，组装数据，info_end更新为true
-
+    if "继续生成" in state["messages"][-1].content:
+        res = {"code": 0, "data":{"chap1": "value"}}
+    else:
+        res = {"code": 0, "data": None}
     
-    return {"info_end": True}
+    # 无记录 -> 发送初始化数据，获取返回值，引导用户在线维护，不更新info_end
+    if res.get("data", None) == None:
+        # 发送
+        # 
+        url = f"http://baidu.com/{thread_id}"
+        return {"messages": [AIMessage(content = f"🔗 请[点击此处]({url})查看您的系统信息\n✅ 您可以在线检查并进行更新，如您无需修改，将立即为您生成报告。")]}
+    # 有记录 -> 获取接口数据，组装数据，info_end更新为true
+    else:
+        return {"info_end": True, "key_info": res.get("data")}
 def ask_user(state: ReportState):
     print("询问用户")
     need_ask = []
