@@ -154,6 +154,13 @@ def parse_user_info(state: ReportState):
             state["key_info"][key] = val
     return {"key_info": state["key_info"]}
 def update_state(state: ReportState):
+    # 查询当前对话是否存在在线维护记录
+
+    # 无记录 -> 发送初始化数据，获取返回值，引导用户在线维护，不更新info_end
+
+    # 有记录 -> 获取接口数据，组装数据，info_end更新为true
+
+    
     return {"info_end": True}
 def ask_user(state: ReportState):
     print("询问用户")
