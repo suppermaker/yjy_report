@@ -6,8 +6,6 @@ class ChapterSchema(BaseModel):
     # key_info_filter: List[str]    # 从全局 key_info 提取的字段 (None=全部, []=不取)
     key_info_filter: Optional[List[str]] = None
     dep_chapters: List[str]       # 依赖的前序章节ID
-    # semantics_ref: Optional[str]  # 关联到 semantics.py 的 key
-    semantics_ref: Optional[str] = None # 关联到 semantics.py 的 key
 
 CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
     # === A.1 物理和环境安全 ===
@@ -22,8 +20,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "是否有视频监控记录，视频记录完整性",
             "电子门禁和视频监控系统的后台存储日志，是否通过密码技术（如摘要、签名）防止被篡改"
         ],
-        dep_chapters=[],
-        semantics_ref="sem_appendix_a1"
+        dep_chapters=[]
     ),
     # === A.2 网络和通信安全 ===
     "appendix_a_2": ChapterSchema(
@@ -37,8 +34,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "对外部设备接入内部网络，是否有证书认证或其他密码身份鉴别手段", 
             "防火墙或网关的访问控制策略列表是否做了完整性保护"  
         ],
-        dep_chapters=[],
-        semantics_ref="sem_appendix_a2"
+        dep_chapters=[]
     ),
 
     # === A.3 设备和计算安全 ===
@@ -53,8 +49,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "系统日志、安全标记、重要可执行程序（如内核文件、关键服务）是否定期生成哈希值或签名以检测完整性",
             "应用层权限表（ACL）和安全标记是否进行了防篡改保护"    
         ],
-        dep_chapters=[],
-        semantics_ref="sem_appendix_a3"
+        dep_chapters=[]
     ),
 
     # === A.4 应用和数据安全 ===
@@ -70,8 +65,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "重要数据存储和传输时，是否附带了MAC（消息鉴别码）或电子签名",
             "业务流程中是否涉及电子签名、电子印章或时间戳"
         ],
-        dep_chapters=[],
-        semantics_ref="sem_appendix_a4"
+        dep_chapters=["appendix_a_2"]
     ),
     # === A.5 管理制度 ===
     "appendix_a_5": ChapterSchema(
@@ -82,8 +76,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "是否有专门的密钥管理规程文档",
             "密钥管理制度"
         ],
-        dep_chapters=[],
-        semantics_ref="sem_appendix_a5"
+        dep_chapters=[]
     ),
 
     # === A.6 人员管理 ===
@@ -93,8 +86,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "系统名称",
             "全套密码安全管理制度"
         ],
-        dep_chapters=[],
-        semantics_ref="sem_appendix_a6"
+        dep_chapters=[]
     ),
 
     # === A.7 建设运行 ===
@@ -105,8 +97,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "全套密码安全管理制度",
             "系统使用了哪些密码产品，是否具备《商用密码产品认证证书》"
         ],
-        dep_chapters=[],
-        semantics_ref="sem_appendix_a7"
+        dep_chapters=[]
     ),
 
     # === A.8 应急处置 ===
@@ -116,8 +107,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "系统名称",
             "全套密码安全管理制度"
         ],
-        dep_chapters=[],
-        semantics_ref="sem_appendix_a8"
+        dep_chapters=[]
     ),
 
     # === 4.1.1.1 物理汇总 ===
@@ -128,8 +118,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "系统名称", 
             "是否有物理环境、外部接入、数据存储"
         ],
-        dep_chapters=["appendix_a_1"],
-        semantics_ref="sem_4_1_1_1"
+        dep_chapters=["appendix_a_1"]
     ),
     # === 4.1.1.2 汇总分析 ===
     "section_4_1_1_2": ChapterSchema(
@@ -143,8 +132,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "是否有视频监控记录，视频记录完整性",
             "电子门禁和视频监控系统的后台存储日志，是否通过密码技术（如摘要、签名）防止被篡改"
             ],
-        dep_chapters=["section_4_1_1_1"],
-        semantics_ref="sem_4_1_1_2"
+        dep_chapters=["section_4_1_1_1"]
     ),
     # === 4.1.2.1 网络汇总 ===
     "section_4_1_2_1": ChapterSchema(
@@ -154,8 +142,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "系统名称", 
             "网络结构"
         ],
-        dep_chapters=["appendix_a_2"],
-        semantics_ref="sem_4_1_2_1"
+        dep_chapters=["appendix_a_2"]
     ),
     "section_4_1_2_2": ChapterSchema(
         prompts=["prompt_4_1_2_2_content1"],
@@ -168,8 +155,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "对外部设备接入内部网络，是否有证书认证或其他密码身份鉴别手段", 
             "防火墙或网关的访问控制策略列表是否做了完整性保护"  
             ],
-        dep_chapters=["section_4_1_2_1"],
-        semantics_ref="sem_4_1_2_2"
+        dep_chapters=["section_4_1_2_1"]
     ),
 
 
@@ -177,8 +163,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
     "section_4_1_3_1": ChapterSchema(
         prompts=["prompt_4_1_3_1_table1"],
         key_info_filter=["系统名称", "服务器部署"],
-        dep_chapters=["appendix_a_3"],
-        semantics_ref="sem_4_1_3_1"
+        dep_chapters=["appendix_a_3"]
     ),
     "section_4_1_3_2": ChapterSchema(
         prompts=["prompt_4_1_3_2_content1"],
@@ -191,8 +176,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "系统日志、安全标记、重要可执行程序（如内核文件、关键服务）是否定期生成哈希值或签名以检测完整性",
             "应用层权限表（ACL）和安全标记是否进行了防篡改保护"
             ],
-        dep_chapters=["section_4_1_3_1"],
-        semantics_ref="sem_4_1_3_2"
+        dep_chapters=["section_4_1_3_1"]
     ),
 
 
@@ -205,8 +189,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "prompt_4_1_4_1_table4"
         ],
         key_info_filter=["系统名称", "主要功能"],
-        dep_chapters=["appendix_a_4"],
-        semantics_ref="sem_4_1_4_1"
+        dep_chapters=["appendix_a_4"]
     ),
     "section_4_1_4_2": ChapterSchema(
         prompts=["prompt_4_1_4_2_content1"],
@@ -220,8 +203,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "重要数据存储和传输时，是否附带了MAC（消息鉴别码）或电子签名",
             "业务流程中是否涉及电子签名、电子印章或时间戳"
             ],
-        dep_chapters=["section_4_1_4_1"],
-        semantics_ref="sem_4_1_4_2"
+        dep_chapters=["section_4_1_4_1"]
     ),
 
 
@@ -229,8 +211,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
     "section_4_2_1_1": ChapterSchema( # 管理制度
         prompts=["prompt_4_2_1_1_table1"],
         key_info_filter=["系统名称"],
-        dep_chapters=["appendix_a_5"],
-        semantics_ref="sem_4_2_1_1"
+        dep_chapters=["appendix_a_5"]
     ),
     "section_4_2_1_2": ChapterSchema(
         prompts=["prompt_4_2_1_2_content1"], 
@@ -240,15 +221,13 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "是否有专门的密钥管理规程文档",
             "密钥管理制度"
             ], 
-        dep_chapters=["section_4_2_1_1"], 
-        semantics_ref="sem_4_2_1_2"
+        dep_chapters=["section_4_2_1_1"]
     ),
 
     "section_4_2_2_1": ChapterSchema( # 人员管理
         prompts=["prompt_4_2_2_1_table1"],
         key_info_filter=["系统名称"],
-        dep_chapters=["appendix_a_6"],
-        semantics_ref="sem_4_2_2_1"
+        dep_chapters=["appendix_a_6"]
     ),
     "section_4_2_2_2": ChapterSchema(
         prompts=["prompt_4_2_2_2_content1"], 
@@ -256,14 +235,12 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "系统名称",
             "全套密码安全管理制度"
             ], 
-        dep_chapters=["section_4_2_2_1"], 
-        semantics_ref="sem_4_2_2_2"
+        dep_chapters=["section_4_2_2_1"]
     ),
     "section_4_2_3_1": ChapterSchema( # 建设运行
         prompts=["prompt_4_2_3_1_table1"],
         key_info_filter=["系统名称"],
-        dep_chapters=["appendix_a_7"],
-        semantics_ref="sem_4_2_3_1"
+        dep_chapters=["appendix_a_7"]
     ),
     "section_4_2_3_2": ChapterSchema(
         prompts=["prompt_4_2_3_2_content1"], 
@@ -272,14 +249,12 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "全套密码安全管理制度",
             "系统使用了哪些密码产品，是否具备《商用密码产品认证证书》"
             ], 
-        dep_chapters=["section_4_2_3_1"], 
-        semantics_ref="sem_4_2_3_2"
+        dep_chapters=["section_4_2_3_1"]
     ),
     "section_4_2_4_1": ChapterSchema( # 应急处置
         prompts=["prompt_4_2_4_1_table1"],
         key_info_filter=["系统名称"],
-        dep_chapters=["appendix_a_8"],
-        semantics_ref="sem_4_2_4_1"
+        dep_chapters=["appendix_a_8"]
     ),
     "section_4_2_4_2": ChapterSchema(
         prompts=["prompt_4_2_4_2_content1"], 
@@ -287,9 +262,29 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             "系统名称",
             "全套密码安全管理制度"
             ], 
-        dep_chapters=["section_4_2_4_1"], 
-        semantics_ref="sem_4_2_4_2"
-    ) 
+        dep_chapters=["section_4_2_4_1"]
+    ),
+    "section_5_1": ChapterSchema(
+        prompts=["prompt_5_1_table1"], 
+        key_info_filter=[], 
+        dep_chapters=["appendix_a_4"]
+    ),
+    "section_5_2": ChapterSchema(
+        prompts=["prompt_5_2_table1"], 
+        key_info_filter=[], 
+        dep_chapters=["appendix_a_1","appendix_a_2","appendix_a_3","appendix_a_4","appendix_a_5","appendix_a_6","appendix_a_7","appendix_a_8"]
+    ),
+    "section_6": ChapterSchema(
+        prompts=["prompt_6"], 
+        key_info_filter=[], 
+        dep_chapters=["appendix_a_1","appendix_a_2","appendix_a_3","appendix_a_4","appendix_a_5","appendix_a_6","appendix_a_7","appendix_a_8",
+                      "section_4_1_1_1","section_4_1_2_1","section_4_1_3_1","section_4_1_4_1","section_4_2_1_1","section_4_2_2_1","section_4_2_3_1","section_4_2_4_1"]
+    ),
+    "section_7": ChapterSchema(
+        prompts=["prompt_7_content1"], 
+        key_info_filter=["系统名称"], 
+        dep_chapters=["section_5_2","section_6"]
+    )
 
 }
 
