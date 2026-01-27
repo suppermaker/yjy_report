@@ -47,32 +47,37 @@ def get_files(state: ReportState):
     print("解析文档列表中...")
     print("debug: messages:", state.get("messages", []))
     files = state.get("file_list", [])
+    current_files = []
     for message in state.get("messages", []):
         if isinstance(message, SystemMessage):
             data = static_get_files(message).get("files", [])
             for f in data:
                 if f not in files:
                     files.append(f)
+                    current_files.append(f)
             # print(data)
     print("file_list:", files)
-    return {"file_list": files}
+    print("current_files: ", current_files)
+    return {"file_list": files, "current_files": current_files}
     
 def vector_files(state: ReportState):
     print("向量化文件中...")
     # 通过代理获取用户解析后的文档内容
     FILE_API = "http://172.18.12.6:8106/get_file_info"
-    if state.get("file_list", []) != []:
-        file_api_result = requests.get(FILE_API, params = {"ids": [k.get("id") for k in state["file_list"]]})
-        print(file_api_result.json())
+    file_content = state.get("file_content", [])
+    uris = state.get("file_vector_uri", [])
+    if state.get("current_files", []) != []:
+        file_api_result = requests.get(FILE_API, params = {"ids": [k.get("id") for k in state["current_files"]]})
+        for k in file_api_result.json():
+            file_content.append(k)
+        # print(file_api_result.json())
         # 将正文内容进行向量化存储
-        uris = state.get("file_vector_uri", [])
-        
         for f in file_api_result.json():
             uri = f.get("id")[:12]
             if(uri not in uris):
                 uris.append(embedding(uri, f.get("data").get("content")))
-        print("向量化结束...") 
-        return {"file_content": file_api_result.json(), "file_vector_uri": uris}
+    print("向量化结束...") 
+    return {"file_content": file_content, "file_vector_uri": uris}
 def extract_text_from_content(content):
     # content 可能是 str 或 list(多模态parts) 或其他
     if content is None:
@@ -99,7 +104,8 @@ def parse_user_info(state: ReportState):
     # 获取用户文档全文string
     text_message = extract_text_from_content(state["messages"][-1].content)
     file_message = state.get("file_content", [])
-    file_text = "\n\n".join((item.get("data") or {}).get("content", "") for item in file_message  if isinstance(item, dict) and (item.get("data") or {}).get("content"))
+    allowed_ids = {f.get("id") for f in (state.get("current_files") or []) if isinstance(f, dict) and f.get("id")}
+    file_text = "\n\n".join((item.get("data") or {}).get("content", "") for item in file_message  if isinstance(item, dict) and (item.get("data") or {}).get("content") and item.get("id") in allowed_ids)
     ## 根据key去检索向量化后的用户文档
     # file_text = ""
     # for uid in state.get("file_vector_uri", []):
@@ -117,6 +123,7 @@ def parse_user_info(state: ReportState):
             SystemMessage(
                 content=f"""
 *你是密码测评信息抽取专家，作为商用密码应用安全性评估工作的前置处理，用户将提供给你被测系统的相关信息，你负责从用户提供的信息中提取是否存在规定的信息：{state["key_info"].keys()}，
+*你需要尽可能提取详细信息，与规定信息字段有关的全部内容都应被提取完整；
 *如果用户提供的信息中存在对应字段的值，则输出存在的字段的{{key, value}}的JSON(直接输出花括号，不要以Markdown格式的JSON输出)；
 *如果一条都不存在，则严格固定输出{{}}；
 *如果部分匹配，则只输出匹配到的key和value，形成json集合，没有匹配到value的key不输出到集合中；
