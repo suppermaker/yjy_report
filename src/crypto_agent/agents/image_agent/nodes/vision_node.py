@@ -3,7 +3,7 @@ import json
 import time
 import asyncio
 import re
-from typing import List
+from typing import List, Dict, Any
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableConfig
 from ..core.processor import call_qwen_vl
@@ -15,37 +15,102 @@ STORAGE_DIR = os.path.join(BASE_DIR, "sessions_data")
 os.makedirs(STORAGE_DIR, exist_ok=True)
 MAX_FILE_AGE_SECONDS = 24 * 60 * 60
 
-# 路径搜寻候选目录
 CANDIDATE_UPLOAD_DIRS = [
     "/home/xidian/open-webui-data/uploads",
     "/home/xidian/zxe/CryptoAgent/data/uploads",
     "/app/backend/data/uploads",
 ]
 
+# 变量名与其对应的中文名称映射
 READABLE_NAMES = {
-    # === 系统概况 ===
-    "var_2_2_images": "🗺️ 网络拓扑图 / 系统边界 (2.2章节)",
-    "var_3_2_3_images": "🔌 测评工具接入点 (3.2.3章节)",
+    # 附录B - 特殊结构
+    "var_B_1_table_1": "📑 表B-1 委托证明文件 (含金额/时间)",
+    "var_B_2_1": "🏨 表B-2 旅住宿票证 (仅图片)",
+    "var_B_2_table_2": "📝 表B-3 进场记录 (含人员/时间)",
+    "var_B_3_table_1": "🛡️ 表B-4 现场测评授权书",
+    "var_B_3_table_2": "⚠️ 表B-4 风险告知书",
+    "var_B_3_table_3": "📊 表B-5 测评方案评审",
+    "var_B_3_table_4": "📘 表B-6 密评报告评审",
+    "var_B_4_1_images": "👥 表B-8 人员考核证明 (三图一行)",
+    "var_B_5_table_1": "🗂️ 表B-9 系统定级备案",
 
-    # === 技术测评 (Technology) ===
-    # 对应 GB/T 39786 的四个技术层面
-    "var_A_1_images": "🏢 物理与环境安全 (附录A.1 - 机房/门禁/监控)",
-    "var_A_2_images": "🌐 网络与通信安全 (附录A.2 - VPN/抓包/SSL)",
-    "var_A_3_images": "💻 设备与计算安全 (附录A.3 - 操作系统/数据库/堡垒机)",
-    "var_A_4_images": "📱 应用与数据安全 (附录A.4 - 业务系统/密文数据)",
-
-    # === 管理测评 (Management) ===
-    # 对应 GB/T 39786 的四个管理层面
-    "var_A_5_images": "📜 管理制度 (附录A.5/B - 制度文档/红头文件)",
-    "var_A_6_images": "👥 人员管理 (附录A.6/B - 培训/考核/保密协议)",
-    "var_A_7_images": "🏗️ 建设与运行 (附录A.7/B - 规划方案/合同/维护记录)",
-    "var_A_8_images": "🚨 应急处置 (附录A.8/B - 应急预案/演练记录)",
-
-    # === 资质与附件 ===
-    "var_certs_images": "💮 商密产品认证证书 (各章节涉及)",
-    "var_agency_images": "🎖️ 密评机构与人员资质 (附录B)",
-    "var_attachments_images": "📂 其他附件 / 未分类图片"
+    # 附录A/常规 - 普通列表结构
+    "var_2_2_images": "🗺️ 网络拓扑图",
+    "var_3_2_3_images": "🔌 测评工具接入点",
+    "var_A_1_images": "🏢 物理与环境安全",
+    "var_A_2_images": "🌐 网络与通信安全",
+    "var_A_3_images": "💻 设备与计算安全",
+    "var_A_4_images": "📱 应用与数据安全",
+    "var_A_5_images": "📜 管理制度",
+    "var_A_6_images": "👥 人员管理",
+    "var_A_7_images": "🏗️ 建设与运行",
+    "var_A_8_images": "🚨 应急处置",
+    "var_certs_images": "💮 商密产品证书",
+    "var_agency_images": "🎖️ 机构资质",
+    "var_attachments_images": "📂 其他附件"
 }
+
+
+# ================= 结构初始化逻辑 =================
+
+def get_default_b_structure(var_name: str) -> Dict[str, Any]:
+    """返回符合用户要求的附录B严格JSON结构"""
+
+    # 1. 含文本提取的复杂表格
+    if var_name == "var_B_1_table_1":
+        return {
+            "text": {
+                "type": "/", "date": "/", "firm": "/", "money": "/", "unit_price": "/"
+            },
+            "images": []
+        }
+    elif var_name == "var_B_2_table_2":
+        return {
+            "text": {
+                "date_in": "/", "date_out": "/", "firm": "/", "site": "/", "personnel": "/"
+            },
+            "images": []
+        }
+    elif var_name in ["var_B_3_table_3", "var_B_5_table_1"]:
+        return {
+            "text": {"name": "/", "date": "/"},
+            "images": []
+        }
+    elif var_name == "var_B_3_table_4":
+        return {
+            "text": {"date": "/"},
+            "images": []
+        }
+
+    # 2. 仅图片的 Wrapper 结构 (Dict with images key)
+    elif var_name in ["var_B_2_1", "var_B_3_table_1", "var_B_3_table_2"]:
+        return {"images": []}
+
+    # 3. 特殊列表结构 (人员三图)
+    elif var_name == "var_B_4_1_images":
+        return []  # 这是一个列表，内部包含 {img1, img2, img3} 对象
+
+    return None
+
+
+def init_complex_vars(data: dict):
+    """确保所有附录B变量都存在且结构正确"""
+    special_vars = [
+        "var_B_1_table_1", "var_B_2_1", "var_B_2_table_2",
+        "var_B_3_table_1", "var_B_3_table_2", "var_B_3_table_3",
+        "var_B_3_table_4", "var_B_4_1_images", "var_B_5_table_1"
+    ]
+
+    for var in special_vars:
+        if var not in data:
+            data[var] = get_default_b_structure(var)
+        # 防止旧数据格式污染 (例如本来应该是Dict变成了List)
+        else:
+            default = get_default_b_structure(var)
+            if isinstance(default, dict) and not isinstance(data[var], dict):
+                data[var] = default
+            elif isinstance(default, list) and not isinstance(data[var], list):
+                data[var] = default
 
 
 # ================= 辅助函数 =================
@@ -102,8 +167,10 @@ async def vision_node(state, config: RunnableConfig):
     session_file = get_session_file_path(thread_id)
     current_storage = load_session_data(session_file)
 
+    # 关键步骤：初始化附录B的特殊结构
+    init_complex_vars(current_storage)
+
     all_images = []
-    # 标记：是否包含文档任务
     is_document_task = False
 
     # 1. 聊天记录提取
@@ -129,7 +196,7 @@ async def vision_node(state, config: RunnableConfig):
             items_to_process.append(item)
 
     if items_to_process:
-        is_document_task = True  # 标记为文档任务
+        is_document_task = True
         print(f"📂 扫描文档: {len(items_to_process)} 个文件信息")
         for file_info in items_to_process:
             real_path = _resolve_file_path(file_info)
@@ -138,7 +205,6 @@ async def vision_node(state, config: RunnableConfig):
                 doc_imgs = extract_images_from_local_file(real_path)
                 if doc_imgs:
                     all_images.extend(doc_imgs)
-                    print(f"   => 提取图片: {len(doc_imgs)} 张")
 
     if not all_images:
         print("📭 无新图片")
@@ -155,38 +221,100 @@ async def vision_node(state, config: RunnableConfig):
 
     for i, (img_b64, res) in enumerate(zip(all_images, results)):
         if "error" in res:
-            if not is_document_task:  # 仅在非文档模式下记录详细错误到输出
+            if not is_document_task:
                 output_details.append(f"❌ 图片 {i + 1}: 分析失败")
             continue
 
         target_var = res.get('target_variable', 'var_attachments_images')
         description = res.get('description', '无描述')
+        structured_data = res.get('structured_data', {})
 
-        if target_var not in current_storage: current_storage[target_var] = []
-        current_storage[target_var].append({"img": img_b64, "txt": description})
+        # --- 分支逻辑 ---
+
+        # Case A: 附录B - 复杂表格 (Text + Images)
+        if target_var in ["var_B_1_table_1", "var_B_2_table_2", "var_B_3_table_3", "var_B_3_table_4",
+                          "var_B_5_table_1"]:
+            # 存图片
+            current_storage[target_var]["images"].append({
+                "img": img_b64, "txt": description
+            })
+            # 存提取的文本 (如果有非空值)
+            if structured_data:
+                # 过滤掉不需要的键，只更新 schema 里有的
+                valid_keys = current_storage[target_var]["text"].keys()
+                clean_data = {k: v for k, v in structured_data.items() if k in valid_keys and v and v != "/"}
+                current_storage[target_var]["text"].update(clean_data)
+
+            output_details.append(f"🖼️ [复杂表格] -> `{READABLE_NAMES.get(target_var)}` (已提取字段)")
+
+        # Case B: 附录B - 仅图片容器 (Wrapper)
+        elif target_var in ["var_B_2_1", "var_B_3_table_1", "var_B_3_table_2"]:
+            current_storage[target_var]["images"].append({
+                "img": img_b64, "txt": description
+            })
+            output_details.append(f"🖼️ [文档图片] -> `{READABLE_NAMES.get(target_var)}`")
+
+        # Case C: 附录B - 人员资质 (三图一行特殊处理)
+        elif target_var == "var_B_4_1_images":
+            # 逻辑：查找最后一个 item，看是否有空位 (img1->img2->img3)
+            # 如果没有空位，创建新 item
+            target_list = current_storage[target_var]
+            image_obj = {"img": img_b64, "txt": description}
+
+            placed = False
+            if target_list:
+                last_item = target_list[-1]
+                if last_item.get("img1", {}).get("img") == "暂无图片":  # 这一步其实是模板渲染逻辑，这里我们判断 key 是否存在或者为空
+                    # 这里为了简化，我们假设 current_storage 存储的是纯净数据，渲染时再处理"暂无图片"
+                    # 但为了对齐你的JSON，我们看看结构：
+                    # list -> item -> img1, img2, img3.
+                    # 我们简单地按顺序填坑。
+                    pass
+
+                # 简单填坑逻辑：检查 img1/2/3 是否已有真实数据
+                # 注意：init时我们给的是空list []。
+                # 如果列表为空，或者最后一个填满了，这就需要新建。
+
+                # 为了简化，我们只判断 key 是否存在。
+                if "img1" not in last_item:
+                    last_item["img1"] = image_obj
+                    placed = True
+                elif "img2" not in last_item:
+                    last_item["img2"] = image_obj
+                    placed = True
+                elif "img3" not in last_item:
+                    last_item["img3"] = image_obj
+                    placed = True
+
+            if not placed:
+                # 新建一行，先填 img1
+                target_list.append({"img1": image_obj})
+
+            output_details.append(f"🖼️ [人员资质] -> 填入表格")
+
+        # Case D: 常规列表 (附录A, 拓扑图)
+        else:
+            if target_var not in current_storage:
+                current_storage[target_var] = []
+            # 确保是 list
+            if isinstance(current_storage[target_var], dict):
+                current_storage[target_var] = []
+
+            current_storage[target_var].append({
+                "img": img_b64, "txt": description
+            })
+            output_details.append(f"🖼️ [常规证据] -> `{READABLE_NAMES.get(target_var, target_var)}`")
+
         new_added += 1
-
-        # 准备输出文案
-        output_details.append(
-            f"🖼️ **图片 {i + 1}** -> `{READABLE_NAMES.get(target_var, target_var)}`\n"
-            f"> {description}"
-        )
 
     # 5. 落盘保存
     save_session_data(session_file, current_storage)
 
-    # --- 返回逻辑区分 ---
-    # 如果是文档任务，保持静默（只更新 State，不返回 messages）
     if is_document_task:
-        print(f"✅ 文档图片已归档 {new_added} 张")
-        return {
-            "report_images": current_storage
-        }
+        print(f"✅ 文档处理完毕")
+        return {"report_images": current_storage}
 
-    # 如果是纯图片上传，返回详细汇报
-    response_text = f"✅ 成功归档 {new_added} 张图片！\n\n" + "\n\n".join(
-        output_details) if new_added else "⚠️ 图片未被识别，请重试。"
-
+    response_text = f"✅ 成功归档 {new_added} 张图片\n" + "\n".join(output_details) if new_added else "⚠️ 未识别到有效内容"
     return {
         "messages": [AIMessage(content=response_text)],
         "report_images": current_storage
