@@ -51,5 +51,31 @@ REPORT_STRUCTURE = [
     # ==========================================================
     # Phase 5: 第7章
     # ==========================================================
-    {"id": "section_7", "title": "7 评估结论"}
+    {"id": "section_7", "title": "7 评估结论"},
+    # ==========================================================
+    # Phase 7: 前置摘要
+    # ==========================================================
+    {"id": "front_statement", "title": "声 明"},
+    {"id": "front_conclusion", "title": "商用密码应用安全性评估结论"},
+    {"id": "front_overall_3_1", "title": "总体评价"},
+    {"id": "front_overall_3_2", "title": "总体评价-1"},
+    {"id": "front_overall_3_3", "title": "总体评价-2"},
+    {"id": "front_overall_3_4", "title": "总体评价-3"},
+    {"id": "front_overall_3_5", "title": "总体评价-4"},
+    {"id": "front_overall_3_6", "title": "总体评价-5"},
+    {"id": "front_overall_3_7", "title": "总体评价-6"},
+    {"id": "front_overall_3_8", "title": "总体评价-7"},
+    {"id": "front_overall_3_9", "title": "总体评价-8"},
+    {"id": "front_overall_3_10", "title": "总体评价 结论"},
+
+
+    {"id": "front_suggestions_4_1", "title": "安全问题及改进建议-1"},
+    {"id": "front_suggestions_4_2", "title": "安全问题及改进建议-2"},
+    {"id": "front_suggestions_4_3", "title": "安全问题及改进建议-3"},
+    {"id": "front_suggestions_4_4", "title": "安全问题及改进建议-4"},
+    {"id": "front_suggestions_4_5", "title": "安全问题及改进建议-5"},
+    {"id": "front_suggestions_4_6", "title": "安全问题及改进建议-6"},
+    {"id": "front_suggestions_4_7", "title": "安全问题及改进建议-7"},
+    {"id": "front_suggestions_4_8", "title": "安全问题及改进建议-8"}
+
 ]
