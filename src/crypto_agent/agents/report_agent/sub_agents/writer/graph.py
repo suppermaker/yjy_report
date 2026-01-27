@@ -50,7 +50,7 @@ def node_write(state: ReportState, config:RunnableConfig) -> dict:
         schema = get_schema(chap_id)
         if not schema.prompts: continue
 
-        print(f"--> 生成章节: {chap_id}")
+        print(f"--> 开始生成: {chap_id}")
         
         # A. 上下文准备
         sliced_info = planner_tools.slice_key_info(full_info, chap_id)
@@ -99,6 +99,7 @@ def node_write(state: ReportState, config:RunnableConfig) -> dict:
             # 实时保存
             with open(data_path, 'w', encoding='utf-8') as f:
                 json.dump(all_data, f, ensure_ascii=False, indent=2)
+            print(f"==================已经生成章节: {chap_id}")
         else:
             print(f"    [Warn] 章节 {chap_id} 未生成有效数据")
         

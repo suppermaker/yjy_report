@@ -447,6 +447,7 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
             ], 
         dep_chapters=["section_4_2_4_1"]
     ),
+    # --- 第五、六、七章 ---
     "section_5_1": ChapterSchema(
         prompts=["prompt_5_1_table1"], 
         key_info_filter=[], 
@@ -467,7 +468,210 @@ CHAPTER_SCHEMAS: Dict[str, ChapterSchema] = {
         prompts=["prompt_7_content1"], 
         key_info_filter=["系统名称"], 
         dep_chapters=["section_5_2","section_6"]
+    ),
+
+    # --- 前置摘要 ---
+    "front_statement": ChapterSchema(
+        prompts=["prompt_0_content1"], 
+        key_info_filter=["系统名称"], 
+        dep_chapters=[]
+    ),
+    
+    "front_conclusion": ChapterSchema(
+        prompts=["prompt_0_table2"], 
+        key_info_filter=[
+            "系统名称",
+            "部署环境",
+            "主要功能",
+            "网络结构",
+            "服务器部署",
+            "安全区域"
+        ], 
+        dep_chapters=["section_5_2","section_6","section_7"]
+    ),
+    "front_overall_3_1": ChapterSchema(
+        prompts=["prompt_0_content3_1"],
+        key_info_filter=[], 
+        dep_chapters=["section_5_2","section_6"]
+    ),
+    "front_overall_3_2": ChapterSchema(
+        prompts=["prompt_0_content3_2"], 
+        key_info_filter=[], 
+        dep_chapters=["section_4_1_1_1","section_4_1_1_2"]
+    ),
+    "front_overall_3_3": ChapterSchema(
+        prompts=["prompt_0_content3_3"], 
+        key_info_filter=[], 
+        dep_chapters=["section_4_1_2_1","section_4_1_2_2"]
+    ),
+    "front_overall_3_4": ChapterSchema(
+        prompts=["prompt_0_content3_4"], 
+        key_info_filter=[], 
+        dep_chapters=["section_4_1_3_1","section_4_1_3_2"]
+    ),
+    "front_overall_3_5": ChapterSchema(
+        prompts=["prompt_0_content3_5"], 
+        key_info_filter=[], 
+        dep_chapters=["section_4_1_4_1","section_4_1_4_2"]
+    ),
+    "front_overall_3_6": ChapterSchema(
+        prompts=["prompt_0_content3_6"], 
+        key_info_filter=[], 
+        dep_chapters=["section_4_2_1_1","section_4_2_1_2"]
+    ),
+    "front_overall_3_7": ChapterSchema(
+        prompts=["prompt_0_content3_7"], 
+        key_info_filter=[], 
+        dep_chapters=["section_4_2_2_1","section_4_2_2_2"]
+    ),
+    "front_overall_3_8": ChapterSchema(
+        prompts=["prompt_0_content3_8"], 
+        key_info_filter=[], 
+        dep_chapters=["section_4_2_3_1","section_4_2_3_2"]
+    ),
+    "front_overall_3_9": ChapterSchema(
+        prompts=["prompt_0_content3_9"], 
+        key_info_filter=[], 
+        dep_chapters=["section_4_2_4_1","section_4_2_4_2"]
+    ),
+    "front_overall_3_10": ChapterSchema(
+        prompts=["prompt_0_content3_10"], 
+        key_info_filter=["系统名称"], 
+        dep_chapters=["section_7"]
+    ),
+    "front_suggestions_4_1": ChapterSchema(
+        prompts=["prompt_0_content4_1"], 
+        key_info_filter=[], 
+        dep_chapters=["section_6"]
+    ),
+    "front_suggestions_4_2": ChapterSchema(
+        prompts=["prompt_0_content4_2"], 
+        key_info_filter=[], 
+        dep_chapters=["section_6"]
+    ),
+    "front_suggestions_4_3": ChapterSchema(
+        prompts=["prompt_0_content4_3"], 
+        key_info_filter=[], 
+        dep_chapters=["section_6"]
+    ),
+    "front_suggestions_4_4": ChapterSchema(
+        prompts=["prompt_0_content4_4"], 
+        key_info_filter=[], 
+        dep_chapters=["section_6"]
+    ),
+    "front_suggestions_4_5": ChapterSchema(
+        prompts=["prompt_0_content4_5"], 
+        key_info_filter=[], 
+        dep_chapters=["section_6"]
+    ),
+    "front_suggestions_4_6": ChapterSchema(
+        prompts=["prompt_0_content4_6"], 
+        key_info_filter=[], 
+        dep_chapters=["section_6"]
+    ),
+    "front_suggestions_4_7": ChapterSchema(
+        prompts=["prompt_0_content4_7"], 
+        key_info_filter=[], 
+        dep_chapters=["section_6"]
+    ),
+    "front_suggestions_4_8": ChapterSchema(
+        prompts=["prompt_0_content4_8"], 
+        key_info_filter=[], 
+        dep_chapters=["section_6"]
+    ),
+
+
+    # --- 第一章 ---
+    "section_1_1": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
+    ),
+    "section_1_2_1": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
+    ),
+    "section_1_2_2": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
+    ),
+    "section_1_2_3": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
+    ),
+    "section_1_3_1": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
+    ),
+    "section_1_3_2": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
+    ),
+    "section_1_3_3": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
+    ),
+    "section_1_3_4": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
+    ),
+    "section_1_4": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
+    ),
+
+
+    # --- 第三章 ---
+    "section_3_1_1": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
+    ),
+    "section_3_1_2": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
+    ),
+    "section_3_1_3": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
+    ),
+    "section_3_2_1": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
+    ),
+    "section_3_2_2": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
+    ),
+    "section_3_2_3": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
+    ),
+    "section_3_3_1": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
+    ),
+    "section_3_3_2": ChapterSchema(
+        prompts=[], 
+        key_info_filter=[], 
+        dep_chapters=[]
     )
+
+    
 
 }
 
