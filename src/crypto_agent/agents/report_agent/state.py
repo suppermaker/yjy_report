@@ -32,6 +32,7 @@ class ReportState(TypedDict):
     generated_data_path:str
     report_draft_path: str          # 初稿路径
     current_files: List             #当前消息文件列表
+    key_info_chapter: Dict
     
     # --- 最终产出 ---
     final_report_path: str          # 终稿路径

@@ -13,6 +13,7 @@ from crypto_agent.agents.report_agent.state import ReportState
 from crypto_agent.agents.report_agent.sub_agents.preprocessor.prompts import ask_prompt
 from crypto_agent.agents.report_agent.sub_agents.preprocessor.RAG.embedding import embedding, query
 from crypto_agent.agents.image_agent.nodes.vision_node import vision_node
+from crypto_agent.agents.report_agent.sub_agents.preprocessor.info import info_json
 load_dotenv()
 # openwebui上下文注入的模式匹配
 _OPENWEBUI_PATTERN = re.compile(
@@ -166,21 +167,45 @@ def parse_user_info(state: ReportState):
 
 def update_state(state: ReportState, config: RunnableConfig):
     thread_id = config.get("configurable", {}).get("thread_id")
+    user_id = config.get("configurable", {}).get("user_id")
+    API_URL = "http://10.17.1.188:8081"
     # 查询当前对话是否存在在线维护记录
-    if "继续生成" in state["messages"][-1].content:
-        res = {"code": 0, "data":{"chap1": "value"}}
-    else:
-        res = {"code": 0, "data": None}
-    
+    res = requests.get(f"{API_URL}/reportContent/getReportContent?chatId={thread_id}&userId={user_id}")
+    res = res.json()
+    have_data = False
+    for section, data_json in res.get("data", None).items():
+        for key, v in data_json.items():
+            if v :
+                have_data = True
+
     # 无记录 -> 发送初始化数据，获取返回值，引导用户在线维护，不更新info_end
-    if res.get("data", None) == None:
+    if not have_data:
         # 发送
-        # 
-        url = f"http://baidu.com/{thread_id}"
+        key_info = state.get("key_info", {})
+        key_info_chapter = {}
+        for section, fields in info_json.items():
+            # section 对应的 dict
+            section_dict: Dict[str, Any] = {}
+            for field in fields:
+                section_dict[field] = key_info.get(field, None)
+            key_info_chapter[section] = section_dict
+        j ={ 
+            "projectId": "3", 
+            "fileId": "1", 
+            "versionId": "1",
+            "chatId" : thread_id, 
+            "createBy": user_id, 
+            "mapData": key_info_chapter
+        }
+        create_web = requests.post(f"{API_URL}/file/saveReport", json = j)
+        print("创建接口发送消息：", j)
+        print("创建接口返回结果：", create_web.json())
+        url = f"{API_URL}/reportContent/getReportContent?chatId={thread_id}&userId={user_id}"
         return {"messages": [AIMessage(content = f"🔗 请[点击此处]({url})查看您的系统信息\n✅ 您可以在线检查并进行更新，如您无需修改，将立即为您生成报告。")]}
     # 有记录 -> 获取接口数据，组装数据，info_end更新为true
     else:
-        return {"info_end": True, "key_info": res.get("data")}
+        print("key_info_chapter is :", res.get("data"))
+        return {"info_end": True, "key_info_chapter": res.get("data")}
 def ask_user(state: ReportState):
     print("询问用户")
     need_ask = []
