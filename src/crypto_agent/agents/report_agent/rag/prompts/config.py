@@ -40,5 +40,42 @@ REPORT_STRUCTURE = [
     {"id": "section_4_2_1_2", "title": "4.2.1.2 管理制度-结果分析"},
     {"id": "section_4_2_2_2", "title": "4.2.2.2 人员管理-结果分析"},
     {"id": "section_4_2_3_2", "title": "4.2.3.2 建设运行-结果分析"},
-    {"id": "section_4_2_4_2", "title": "4.2.4.2 应急处置-结果分析"}
+    {"id": "section_4_2_4_2", "title": "4.2.4.2 应急处置-结果分析"},
+    # ==========================================================
+    # Phase 4: 第5、6章 - 依赖第四章
+    # ==========================================================
+    {"id": "section_5_1", "title": "5.1 测评结果修正"},
+    {"id": "section_5_2", "title": "5.2 整体测评结果和量化评估"},
+    {"id": "section_6", "title": "6 风险分析"},
+
+    # ==========================================================
+    # Phase 5: 第7章
+    # ==========================================================
+    {"id": "section_7", "title": "7 评估结论"},
+    # ==========================================================
+    # Phase 7: 前置摘要
+    # ==========================================================
+    {"id": "front_statement", "title": "声 明"},
+    {"id": "front_conclusion", "title": "商用密码应用安全性评估结论"},
+    {"id": "front_overall_3_1", "title": "总体评价"},
+    {"id": "front_overall_3_2", "title": "总体评价-1"},
+    {"id": "front_overall_3_3", "title": "总体评价-2"},
+    {"id": "front_overall_3_4", "title": "总体评价-3"},
+    {"id": "front_overall_3_5", "title": "总体评价-4"},
+    {"id": "front_overall_3_6", "title": "总体评价-5"},
+    {"id": "front_overall_3_7", "title": "总体评价-6"},
+    {"id": "front_overall_3_8", "title": "总体评价-7"},
+    {"id": "front_overall_3_9", "title": "总体评价-8"},
+    {"id": "front_overall_3_10", "title": "总体评价 结论"},
+
+
+    {"id": "front_suggestions_4_1", "title": "安全问题及改进建议-1"},
+    {"id": "front_suggestions_4_2", "title": "安全问题及改进建议-2"},
+    {"id": "front_suggestions_4_3", "title": "安全问题及改进建议-3"},
+    {"id": "front_suggestions_4_4", "title": "安全问题及改进建议-4"},
+    {"id": "front_suggestions_4_5", "title": "安全问题及改进建议-5"},
+    {"id": "front_suggestions_4_6", "title": "安全问题及改进建议-6"},
+    {"id": "front_suggestions_4_7", "title": "安全问题及改进建议-7"},
+    {"id": "front_suggestions_4_8", "title": "安全问题及改进建议-8"}
+
 ]

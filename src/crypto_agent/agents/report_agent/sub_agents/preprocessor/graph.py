@@ -13,6 +13,7 @@ from crypto_agent.agents.report_agent.state import ReportState
 from crypto_agent.agents.report_agent.sub_agents.preprocessor.prompts import ask_prompt
 from crypto_agent.agents.report_agent.sub_agents.preprocessor.RAG.embedding import embedding, query
 from crypto_agent.agents.image_agent.nodes.vision_node import vision_node
+from crypto_agent.agents.report_agent.sub_agents.preprocessor.info import info_json
 load_dotenv()
 # openwebui上下文注入的模式匹配
 _OPENWEBUI_PATTERN = re.compile(
@@ -29,48 +30,55 @@ model = ChatOpenAI(
 def static_get_files(message: SystemMessage) -> dict[str, any]:
     content = message.content
     if not isinstance(content, str) or not content:
-        raise ValueError("SystemMessage.content为空或不是字符串，无法解析openwebui_files。")
+        # raise ValueError("SystemMessage.content为空或不是字符串，无法解析openwebui_files。")
+        return {}
 
     m = _OPENWEBUI_PATTERN.search(content)
     if not m:
-        raise ValueError("未找到<openwebui_files>...</openwebui_files> 块。")
-
+        # raise ValueError("未找到<openwebui_files>...</openwebui_files> 块。")
+        return {}
     json_text = m.group(1).strip()
     try:
         return json.loads(json_text)
     except json.JSONDecodeError as e:
-        raise ValueError(f"openwebui_files JSON解析失败: {e}") from e
+        # raise ValueError(f"openwebui_files JSON解析失败: {e}") from e
+        return {}
 
 def get_files(state: ReportState):
     print("解析文档列表中...")
     print("debug: messages:", state.get("messages", []))
     files = state.get("file_list", [])
+    current_files = []
     for message in state.get("messages", []):
         if isinstance(message, SystemMessage):
             data = static_get_files(message).get("files", [])
             for f in data:
                 if f not in files:
                     files.append(f)
+                    current_files.append(f)
             # print(data)
     print("file_list:", files)
-    return {"file_list": files}
+    print("current_files: ", current_files)
+    return {"file_list": files, "current_files": current_files}
     
 def vector_files(state: ReportState):
     print("向量化文件中...")
     # 通过代理获取用户解析后的文档内容
     FILE_API = "http://172.18.12.6:8106/get_file_info"
-    if state.get("file_list", []) != []:
-        file_api_result = requests.get(FILE_API, params = {"ids": [k.get("id") for k in state["file_list"]]})
-        print(file_api_result.json())
+    file_content = state.get("file_content", [])
+    uris = state.get("file_vector_uri", [])
+    if state.get("current_files", []) != []:
+        file_api_result = requests.get(FILE_API, params = {"ids": [k.get("id") for k in state["current_files"]]})
+        for k in file_api_result.json():
+            file_content.append(k)
+        # print(file_api_result.json())
         # 将正文内容进行向量化存储
-        uris = state.get("file_vector_uri", [])
-        
         for f in file_api_result.json():
             uri = f.get("id")[:12]
             if(uri not in uris):
                 uris.append(embedding(uri, f.get("data").get("content")))
-        print("向量化结束...") 
-        return {"file_content": file_api_result.json(), "file_vector_uri": uris}
+    print("向量化结束...") 
+    return {"file_content": file_content, "file_vector_uri": uris}
 def extract_text_from_content(content):
     # content 可能是 str 或 list(多模态parts) 或其他
     if content is None:
@@ -97,7 +105,8 @@ def parse_user_info(state: ReportState):
     # 获取用户文档全文string
     text_message = extract_text_from_content(state["messages"][-1].content)
     file_message = state.get("file_content", [])
-    file_text = "\n\n".join((item.get("data") or {}).get("content", "") for item in file_message  if isinstance(item, dict) and (item.get("data") or {}).get("content"))
+    allowed_ids = {f.get("id") for f in (state.get("current_files") or []) if isinstance(f, dict) and f.get("id")}
+    file_text = "\n\n".join((item.get("data") or {}).get("content", "") for item in file_message  if isinstance(item, dict) and (item.get("data") or {}).get("content") and item.get("id") in allowed_ids)
     ## 根据key去检索向量化后的用户文档
     # file_text = ""
     # for uid in state.get("file_vector_uri", []):
@@ -115,6 +124,7 @@ def parse_user_info(state: ReportState):
             SystemMessage(
                 content=f"""
 *你是密码测评信息抽取专家，作为商用密码应用安全性评估工作的前置处理，用户将提供给你被测系统的相关信息，你负责从用户提供的信息中提取是否存在规定的信息：{state["key_info"].keys()}，
+*你需要尽可能提取详细信息，与规定信息字段有关的全部内容都应被提取完整；
 *如果用户提供的信息中存在对应字段的值，则输出存在的字段的{{key, value}}的JSON(直接输出花括号，不要以Markdown格式的JSON输出)；
 *如果一条都不存在，则严格固定输出{{}}；
 *如果部分匹配，则只输出匹配到的key和value，形成json集合，没有匹配到value的key不输出到集合中；
@@ -150,18 +160,52 @@ def parse_user_info(state: ReportState):
         except:
             ret_message = {}
     for key, val in ret_message.items():
-        if key in state["key_info"] and state["key_info"][key] is None:
+        # if key in state["key_info"] and state["key_info"][key] is None:
+        if key in state["key_info"]: # 允许用户更新之前的系统信息
             state["key_info"][key] = val
     return {"key_info": state["key_info"]}
-def update_state(state: ReportState):
+
+def update_state(state: ReportState, config: RunnableConfig):
+    thread_id = config.get("configurable", {}).get("thread_id")
+    user_id = config.get("configurable", {}).get("user_id")
+    API_URL = "http://10.17.1.188:8081"
     # 查询当前对话是否存在在线维护记录
+    res = requests.get(f"{API_URL}/reportContent/getReportContent?chatId={thread_id}&userId={user_id}")
+    res = res.json()
+    have_data = False
+    for section, data_json in res.get("data", None).items():
+        for key, v in data_json.items():
+            if v :
+                have_data = True
 
     # 无记录 -> 发送初始化数据，获取返回值，引导用户在线维护，不更新info_end
-
+    if not have_data:
+        # 发送
+        key_info = state.get("key_info", {})
+        key_info_chapter = {}
+        for section, fields in info_json.items():
+            # section 对应的 dict
+            section_dict: Dict[str, Any] = {}
+            for field in fields:
+                section_dict[field] = key_info.get(field, None)
+            key_info_chapter[section] = section_dict
+        j ={ 
+            "projectId": "3", 
+            "fileId": "1", 
+            "versionId": "1",
+            "chatId" : thread_id, 
+            "createBy": user_id, 
+            "mapData": key_info_chapter
+        }
+        create_web = requests.post(f"{API_URL}/file/saveReport", json = j)
+        print("创建接口发送消息：", j)
+        print("创建接口返回结果：", create_web.json())
+        url = f"{API_URL}/reportContent/getReportContent?chatId={thread_id}&userId={user_id}"
+        return {"messages": [AIMessage(content = f"🔗 请[点击此处]({url})查看您的系统信息\n✅ 您可以在线检查并进行更新，如您无需修改，将立即为您生成报告。")]}
     # 有记录 -> 获取接口数据，组装数据，info_end更新为true
-
-    
-    return {"info_end": True}
+    else:
+        print("key_info_chapter is :", res.get("data"))
+        return {"info_end": True, "key_info_chapter": res.get("data")}
 def ask_user(state: ReportState):
     print("询问用户")
     need_ask = []
