@@ -205,7 +205,7 @@ def update_state(state: ReportState, config: RunnableConfig):
         create_web = requests.post(f"{API_URL}/file/saveReport", json = j)
         print("创建接口发送消息：", j)
         print("创建接口返回结果：", create_web.json())
-        url = f"{API_URL}/reportContent/getReportContent?chatId={thread_id}&userId={user_id}"
+        url = f"http://172.18.23.188/measurement/detail/1/{user_id}/{thread_id}"
         return {"messages": [AIMessage(content = f"🔗 请[点击此处]({url})查看您的系统信息\n✅ 您可以在线检查并进行更新，如您无需修改，将立即为您生成报告。")], "key_info": key_info}
     # 有记录 -> 获取接口数据，组装数据，info_end更新为true
     else:
