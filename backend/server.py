@@ -33,9 +33,6 @@ async def stream(inputs: dict):  # 建议直接用 dict 接收，兼容性最好
     metadata = inputs.get("metadata", {})
     body = inputs.get("original_body", {})
 
-    if not metadata:
-        metadata = inputs.get("__metadata__", {})
-
     print(f"📋 Metadata 内容:\n{json.dumps(metadata, ensure_ascii=False, indent=2)}")
     print(f"📦 Body 内容:\n{json.dumps(body, ensure_ascii=False, indent=2)}")
 
@@ -44,7 +41,8 @@ async def stream(inputs: dict):  # 建议直接用 dict 接收，兼容性最好
     # 如果 metadata 里有，优先用 metadata 的
     if not chat_id and metadata:
         chat_id = metadata.get("chat_id")
-
+    user = body.get("user") or inputs.get("user") or metadata.get("user") or {}
+    user_id = user.get("id")
     print(f"🆔 最终使用的会话ID: {chat_id}")
     print("========================================\n")
 
@@ -53,7 +51,8 @@ async def stream(inputs: dict):  # 建议直接用 dict 接收，兼容性最好
 
     config = {
         "configurable": {
-            "thread_id": chat_id or "default_thread"
+            "thread_id": chat_id or "default_thread",
+            "user_id": user_id,
         },
         "recursion_limit": 60
     }
