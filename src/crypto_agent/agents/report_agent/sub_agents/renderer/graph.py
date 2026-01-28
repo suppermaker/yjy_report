@@ -45,7 +45,7 @@ def node_render(state: ReportState, config: RunnableConfig) -> dict:
     template_path_str = state.get("template_file")
     if not template_path_str:
         base_dir = Path(__file__).parent
-        template_path = base_dir / "templates" / "report_template_A1_4.docx"
+        template_path = base_dir / "templates" / "report_template_no_system_info.docx"
     else:
         template_path = Path(template_path_str)
 

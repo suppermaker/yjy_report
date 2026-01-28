@@ -77,7 +77,307 @@ def get_mock_context():
     # 一个 1x1 像素蓝色点的 PNG Base64 字符串
     BLUE_DOT_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
     return {
-        
+        "var_0_context_1": {
+            "v1": "",
+            "v2": "",
+            "v3": "",
+            "v4": "",
+        },
+        "var_0_table_1": {
+            "firm": {
+                "name": "",
+                "address": "",
+                "code": "",
+                "department": "",
+                "linkman": {
+                    "name": "",
+                    "post": "",
+                    "department": "",
+                    "number": "",
+                    "phone": "",
+                    "email": "",
+                },
+            },
+            "system": {
+                "name": "",
+                "key": {
+                    "is_assertion_yes": False,
+                    "is_assertion_no": False,
+                    "department": "",
+                },
+                "class": {
+                    "is_assertion_yes": False,
+                    "is_assertion_no": False,
+                    "class_num": "",
+                    "class_key": "",
+                    "number": "",
+                    "isconsistent_yes": False,
+                    "isconsistent_no": False,
+                    "explain": "",
+                    "now_class_num": "",
+                },
+                "network": {
+                    "is_assertion_done": {
+                        "is_assertion": False,
+                        "date": "",
+                        "conclusion": "",
+                    },
+                    "is_assertion_doing": {
+                        "is_assertion": False,
+                        "name": "",
+                    },
+                    "is_assertion_dont": {
+                        "is_assertion": False
+                    }
+                },
+            },
+        },
+        "var_0_table_2": {
+            "system_name": "",
+            "brief_introduction": "",
+            "review_situation": "",
+            "conclusion": "",
+            "score": "",
+            "no_applicable": "",
+            "high_risk": "",
+        },
+        "var_0_context_3_1": {
+            "v1": "",
+            "v2": "",
+            "v3": "",
+            "v4": "",
+            "v5": "",
+        },
+        "var_0_context_3_2": {
+            "v1": "",
+            "v2": "",
+            "v3": "",
+            "v4": "",
+            "v5": "",
+        },
+        "var_0_context_3_3": {
+            "v1": "",
+            "v2": "",
+            "v3": "",
+            "v4": "",
+            "v5": "",
+        },
+        "var_0_context_3_4": {
+            "v1": "",
+            "v2": "",
+            "v3": "",
+            "v4": "",
+            "v5": "",
+        },
+        "var_0_context_3_5": {
+            "v1": "",
+            "v2": "",
+            "v3": "",
+            "v4": "",
+            "v5": "",
+        },
+        "var_0_context_3_6": {
+            "v1": "",
+            "v2": "",
+            "v3": "",
+            "v4": "",
+            "v5": "",
+        },
+        "var_0_context_3_7": {
+            "v1": "",
+            "v2": "",
+            "v3": "",
+            "v4": "",
+            "v5": "",
+        },
+        "var_0_context_3_8": {
+            "v1": "",
+            "v2": "",
+            "v3": "",
+            "v4": "",
+            "v5": "",
+        },
+        "var_0_context_3_9": {
+            "v1": "",
+            "v2": "",
+            "v3": "",
+            "v4": "",
+            "v5": "",
+        },
+        "var_0_context_3_10": {
+            "v1": "",
+            "v2": "",
+            "v3": "",
+        },
+        "var_0_context_4_1":{
+            "v1": "",
+            "v2": "",
+        },
+        "var_0_context_4_2":{
+            "v1": "",
+            "v2": "",
+        },
+        "var_0_context_4_3":{
+            "v1": "",
+            "v2": "",
+        },
+        "var_0_context_4_4":{
+            "v1": "",
+            "v2": "",
+        },"var_0_context_4_5":{
+            "v1": "",
+            "v2": "",
+        },
+        "var_0_context_4_6":{
+            "v1": "",
+            "v2": "",
+        },
+        "var_0_context_4_7":{
+            "v1": "",
+            "v2": "",
+        },
+        "var_0_context_4_8":{
+            "v1": "",
+            "v2": "",
+        },
+        "var_1_1_context_1": {
+            "v1": "",
+            "v2": "",
+            "v3": "",
+            "v4": "",
+            "v5": "",
+        },
+        "var_1_3_1_table_1": {
+            "member": {
+                "rooms": [
+                {"idx": 1, "name": "", "v1": "", "v2": ""},
+                ],
+            },
+            "leader": {
+                "name": "",
+                "task": "",
+                "pass": "",
+            }
+        },
+        "var_1_3_2_context_1": "",
+        "var_1_3_3_context_1": "",
+        "var_1_3_4_context_1": "",
+        "var_1_3_5_context_1": "",
+        "var_2_1_context_1": "",
+        "var_2_2_images": [
+            {
+                "img": "暂无图片",
+                "txt": ""
+            }
+        ],
+        "var_2_2_context_1": "",
+        "var_2_3_1_context_1": "",
+        "var_2_3_2_context_1": "",
+        "var_2_3_3_context_1": "",
+        "var_2_3_4_context_1": "",
+        "var_2_4_1_table_1": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": "", "v2": ""},
+            ],
+        },
+       "var_2_4_2_table_1": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": "", "v2": "", "v3": "",},
+            ],
+        },
+        "var_2_4_3_table_1": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": "", "v2": "", "v3": "", "v4": "", "v5": "",},
+            ],
+        },
+        "var_2_4_4_table_1": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": "", "v2": "", "v3": "","v4": "", "v5": "", "v6": "", "v7": "",},
+            ],
+        },
+        "var_2_4_5_table_1": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": "", "v2": "", "v3": "","v4": "", "v5": "",}
+            ],
+        },
+        "var_2_4_6_table_1": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": "", "v2": "", "v3": "","v4": "", },
+            ],
+        },
+        "var_2_4_7_table_1": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": "", "v2": "", "v3": "",},
+            ],
+        },
+        "var_2_4_8_table_1": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": "", "v2": "", "v3": "", "v4": ""},
+            ],
+        },
+        "var_2_4_9_table_1": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": "",},
+            ],
+        },
+        "var_2_4_10_table_1": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": "", "v2": "", "v3": "",},
+            ],
+        },
+        "var_2_5_table_1": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": ""},
+            ],
+        },
+        "var_2_7_context_1": "",
+        "var_3_1_2_context_1": "",
+        "var_3_1_3_table_1": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": "", "v2": "", "v3": ""},
+            ],
+            "total_v1": "",
+        },
+        "var_3_2_2_table_1": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": "", "v2": "", "v3": ""},
+            ],
+        },
+        "var_3_2_3_images": [
+            {
+                "img": "暂无图片",
+                "txt": ""
+            }
+        ],
+        "var_3_2_3_context_1": "",
+        "var_3_3_2_1_table_1": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": {"interview": False, "doc": False, "site": False, "config": False, "tool": False}, "v2": ""},
+            ],
+        },
+        "var_3_3_2_1_table_2": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": {"interview": False, "doc": False, "site": False, "config": False, "tool": False}, "v2": ""},
+            ],
+        },
+        "var_3_3_2_1_table_3": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": {"interview": False, "doc": False, "site": False, "config": False, "tool": False}, "v2": ""},
+            ],
+        },
+        "var_3_3_2_1_table_4": {
+            "rooms": [
+                {"idx": 1, "name": "", "v1": {"interview": False, "doc": False, "site": False, "config": False, "tool": False}, "v2": ""},
+            ],
+        },
+        "var_5_1_table_1": {
+            "data_confidentiality": {
+                "rooms": [{'idx': 1, 'name': '', 'v1': '', 'v2': '', 'v3': '', }]
+            },
+            "data_integrity": {
+                "rooms": [{'idx': 1, 'name': '', 'v1': '', 'v2': '', 'v3': '', }]
+            },
+        },
         # 场景 1: 直接位于根目录下的 images
         "var_A_1_images": [
             {
@@ -91,7 +391,7 @@ def get_mock_context():
                 "txt": ""
             }
         ],
-    'var_A_1_table_1': 
+        'var_A_1_table_1': 
         {
         'identity':
             {
@@ -153,35 +453,115 @@ def get_mock_context():
                 "txt": ""
             }
         ],
-        # 'var_A_2_table_1': 
-        # {
-        # 'identity':
-        #     {
-        #         'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
-        #         'score': '0.5'
-        #     },
-        # 'comm_integrity': {
-        #         'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
-        #         'score': '0.5'
-        #     },
-        # 'data_confidentiality': {
-        #     'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
-        #     'score': '0.5'
-        #     },
-        # 'nac_integrity': {
-        #     'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
-        #     'score': '0.5'
-        #     },
-        # 'access_auth': {
-        #     'rooms': [{'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}, {'idx': 1, 'name': '西电', 'v1': '0', 'v2': '1', 'v3': '-1', 'v4': '0', 'score': '1'}], 
-        #     'score': '0.5'
-        #     }
-        # },
-    'var_3_3_2_1_table_1':
-        {
-            'rooms': [{'idx': 1, 'name': '西电', 'v1': {'interview': True, 'doc': False, 'site': False, 'tool': True}, 'v2': '1'}, 
-            {'idx': 1, 'name': '西电', 'v1': {'interview': False, 'doc': True, 'site': True, 'tool': False}, 'v2': '2'}]
-        }
+        "var_B_1_table_1": {
+            "text": {
+                "type": "",
+                "date": "",
+                "firm": "",
+                "money": "",
+                "unit_price": "",  
+            },
+            "images": [
+                {
+                    "img": "暂无图片", 
+                    "txt": ""
+                }
+            ]
+        },
+        "var_B_2_table_1": {
+            "date_in": "",
+            "date_out": "",
+            "firm": "",
+            "personnel": "",
+        },
+        "var_B_2_1_images": [
+            {
+                "img": "测评地点在本地，无需提供图片。", 
+                "txt": ""
+            }
+        ],
+        "var_B_2_table_2": {
+            "text": {
+                "date_in": "",
+                "date_out": "",
+                "firm": "",
+                "site": "",
+                "personnel": "",
+            },
+            "images": [
+                {
+                    "img": "暂无图片", 
+                    "txt": ""
+                }
+            ]  
+        },
+        "var_B_3_table_1": {
+            "images": [
+                {
+                    "img": "暂无图片", 
+                    "txt": ""   
+                }
+            ]
+        },
+        "var_B_3_table_2": {
+            "images": [
+                {
+                    "img": "暂无图片", 
+                    "txt": ""   
+                }
+            ]
+        },
+        "var_B_3_table_3": {
+            "text": {
+                "name": "",
+                "date": "",
+            },
+            "images": [
+                {   
+                    "img": "暂无图片", 
+                    "txt": ""   
+                }
+            ]
+        },
+        "var_B_3_table_4": {
+            "text": {
+                "date": "",
+            },
+            "images": [
+                {   
+                    "img": "暂无图片", 
+                    "txt": ""   
+                }
+            ]
+        },
+        "var_B_4_table_1": {
+            "rooms": [{
+                "idx": 1,
+                "v1": "",
+                "v2": "",
+                "v3": "",
+            }],
+        },
+        "var_B_4_1_images": [
+            {
+                "img1": "",
+                "img2": "",
+                "img3": ""
+            },
+        ],
+        "var_B_5_table_1": {
+            "text": {
+                "name": "",
+                "date": "",
+            },
+            "images": [
+                {   
+                    "img": "暂无图片", 
+                    "txt": ""   
+                }
+            ],
+        },
+
     }
 
 
