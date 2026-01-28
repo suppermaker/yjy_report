@@ -89,6 +89,7 @@ SYSTEM_PROMPT = """
     "description": "简短描述",
     "structured_data": { ... } // 仅针对上述第1-4点需要提取的类
 }
+注意：所有识别不出来的字段全部填为空字符串即可
 """
 
 

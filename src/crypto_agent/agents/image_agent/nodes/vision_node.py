@@ -60,25 +60,25 @@ def get_default_b_structure(var_name: str) -> Dict[str, Any]:
     if var_name == "var_B_1_table_1":
         return {
             "text": {
-                "type": "/", "date": "/", "firm": "/", "money": "/", "unit_price": "/"
+                "type": "", "date": "", "firm": "", "money": "", "unit_price": ""
             },
             "images": []
         }
     elif var_name == "var_B_2_table_2":
         return {
             "text": {
-                "date_in": "/", "date_out": "/", "firm": "/", "site": "/", "personnel": "/"
+                "date_in": "", "date_out": "", "firm": "", "site": "", "personnel": ""
             },
             "images": []
         }
     elif var_name in ["var_B_3_table_3", "var_B_5_table_1"]:
         return {
-            "text": {"name": "/", "date": "/"},
+            "text": {"name": "", "date": ""},
             "images": []
         }
     elif var_name == "var_B_3_table_4":
         return {
-            "text": {"date": "/"},
+            "text": {"date": ""},
             "images": []
         }
 
