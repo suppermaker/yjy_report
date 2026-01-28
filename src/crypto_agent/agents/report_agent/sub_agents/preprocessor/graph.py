@@ -166,6 +166,11 @@ def parse_user_info(state: ReportState):
     return {"key_info": state["key_info"]}
 
 def update_state(state: ReportState, config: RunnableConfig):
+    # 检查修正数据，避免下次路由错误
+    key_info = state.get("key_info")
+    for k in key_info:
+        if key_info.get(k) == None:
+            key_info[k] = ""
     thread_id = config.get("configurable", {}).get("thread_id")
     user_id = config.get("configurable", {}).get("user_id")
     API_URL = "http://10.17.1.188:8081"
@@ -201,11 +206,11 @@ def update_state(state: ReportState, config: RunnableConfig):
         print("创建接口发送消息：", j)
         print("创建接口返回结果：", create_web.json())
         url = f"{API_URL}/reportContent/getReportContent?chatId={thread_id}&userId={user_id}"
-        return {"messages": [AIMessage(content = f"🔗 请[点击此处]({url})查看您的系统信息\n✅ 您可以在线检查并进行更新，如您无需修改，将立即为您生成报告。")]}
+        return {"messages": [AIMessage(content = f"🔗 请[点击此处]({url})查看您的系统信息\n✅ 您可以在线检查并进行更新，如您无需修改，将立即为您生成报告。")], "key_info": key_info}
     # 有记录 -> 获取接口数据，组装数据，info_end更新为true
     else:
         print("key_info_chapter is :", res.get("data"))
-        return {"info_end": True, "key_info_chapter": res.get("data")}
+        return {"info_end": True, "key_info_chapter": res.get("data"), "key_info": key_info}
 def ask_user(state: ReportState):
     print("询问用户")
     need_ask = []
@@ -221,10 +226,26 @@ def ask_user(state: ReportState):
     )
     return {"messages": [ret_ask] }
 def check_key_info(state: ReportState):
+    user_message = state["messages"]
     for key,val in state["key_info"].items():
         if val is None:
+            # 分析用户语义
+            flag =  model.invoke(
+                [
+                    SystemMessage(
+                        content=f"""
+*你是一个路由节点，用于收集信息后的节点选择，系统首先收集用户必要信息，但是用户可以选择不再提供直接生成。
+*下面提供给你一段用户的消息，如果用户明确希望不继续提供额外信息，而是根据现有信息立即生成报告，请你输出“continue”；否则输出“stop”。 
+*如果用户只说明希望生成报告，你应当判定为“stop”，只有用户明确不再提供额外信息或者明确要求基于现有信息直接生成才为“continue”。
+*注意，你只能输出“continue”或者“stop”，不要输出除此之外的任何额外字符和内容。 
+                        """),
+                    HumanMessage(content=next((m.content for m in reversed(state.get("messages") or []) if isinstance(m, HumanMessage)), None))
+                ],
+                config={"callbacks": []},
+            )
+            if flag.content == "continue":
+                return "update_state"
             return "ask_user"
-    print("结束")
     return "update_state"
 def init_node(state: ReportState):
     default_key_info = {
