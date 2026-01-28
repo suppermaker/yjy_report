@@ -5,7 +5,7 @@ from docx.shared import Mm
 import re
 import os
 from pathlib import Path
-
+from PIL import Image  
 import copy
 
 def merge_up_one_layer(data):
@@ -32,17 +32,22 @@ def process_images_in_context(doc, context: dict) -> dict:
     """
     for key, value in context.items():
         # 1. 判断 Key 是否以 "_images" 结尾，且值是列表 (符合你的 xxx_images 结构)
-        if key.endswith('_images') and isinstance(value, list):
+        if (key == 'images' or key.endswith('_images')) and isinstance(value, list):
             for item in value:
                 # 确保 item 是字典，且包含 'img' 键
                 if isinstance(item, dict) and 'img' in item:
                     _convert_base64_to_image(doc, item, 'img')
+        elif isinstance(value, dict):
+            process_images_in_context(doc, value)
     return context
 
 def _convert_base64_to_image(doc, item_dict, key_name):
     """辅助函数：执行具体的 Base64 转 InlineImage 逻辑"""
     base64_val = item_dict.get(key_name)
     
+    WIDTH_MM = 150   # A4纸除去页边距后的最大宽度 (约 160mm)
+    HEIGHT_MM = 170  # 限制最大高度，防止竖图占满一页 (约半页高)
+
     # 校验是否为有效的非空字符串
     if isinstance(base64_val, str) and base64_val.strip():
         try:
@@ -52,13 +57,25 @@ def _convert_base64_to_image(doc, item_dict, key_name):
             # 处理前缀 data:image/png;base64,
             if "base64," in base64_val:
                 base64_val = base64_val.split("base64,")[1]
-            
+            else:
+                return 
             # 解码
             image_data = base64.b64decode(base64_val)
             image_stream = io.BytesIO(image_data)
+            #图像
+            img_pil = Image.open(image_stream)
+            orig_w, orig_h = img_pil.size
+            aspect_ratio = orig_w / orig_h # 计算宽高比
+            final_width = None
+            final_height = None
 
-            # 创建 InlineImage 对象 (这里宽度设为 100mm，可按需调整)
-            img_obj = InlineImage(doc, image_stream, width=Mm(150))
+            image_stream.seek(0)
+            if aspect_ratio > 1:
+                final_width = Mm(WIDTH_MM)
+                img_obj = InlineImage(doc, image_stream, width=final_width)
+            else:
+                final_height = Mm(HEIGHT_MM)
+                img_obj = InlineImage(doc, image_stream, height=final_height)
             
             # 【原地修改】将字符串替换为对象
             item_dict[key_name] = img_obj
