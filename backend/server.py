@@ -54,7 +54,7 @@ async def stream(inputs: dict):  # 建议直接用 dict 接收，兼容性最好
             "thread_id": chat_id or "default_thread",
             "user_id": user_id,
         },
-        "recursion_limit": 60
+        "recursion_limit": 100
     }
 
     async def event_stream():
