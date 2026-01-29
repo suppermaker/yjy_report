@@ -100,6 +100,9 @@ def get_mock_context():
             "v3": "",
             "v4": "",
         },
+        "var_0_context_2": {
+            "v1": "",
+        },
         "var_0_table_1": {
             "firm": {
                 "name": "",
