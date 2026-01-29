@@ -59,7 +59,7 @@ def node_write_chapter(state: ReportState, config: RunnableConfig) -> dict:
     current_idx = state.get("writer_chapter_index", 0)
     plan = state.get("report_plan", [])
     data_path = state.get("generated_data_path")
-    full_info = state.get("key_info", {})
+    # full_info = state.get("key_info", {})
 
     # 安全检查
     if current_idx >= len(plan):
@@ -89,8 +89,11 @@ def node_write_chapter(state: ReportState, config: RunnableConfig) -> dict:
         }
 
     # 2.1 注入基本信息
-    sliced_info = planner_tools.slice_key_info(full_info, chap_id)
+    sliced_info = planner_tools.slice_key_info(state, chap_id)
     context = f"【基本信息】\n{json.dumps(sliced_info, ensure_ascii=False)}\n"
+
+    print("使用的信息==============================================")
+    print(context)
     
     # 2.2 注入前序章节依赖数据
     if schema.dep_chapters:
