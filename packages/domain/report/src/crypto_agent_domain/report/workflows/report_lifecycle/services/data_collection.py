@@ -9,6 +9,7 @@ from crypto_agent_domain.report.domain.report_preprocessor import info_json
 
 from ..lifecycle import ErrorCode, QualityGateResult, ReportSession, ServiceResult
 from ..lifecycle.errors import sanitize_error_details
+from .knowledge_graph import KnowledgeGraphService
 
 
 class DataCollectionInput(BaseModel):
@@ -32,8 +33,14 @@ class DataCollectionService:
     未配置在线系统时使用当前 LangGraph session 中已经提取出的结构化信息。
     """
 
-    def __init__(self, *, http_client: ReportHttpClient | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        http_client: ReportHttpClient | None = None,
+        knowledge_graph_service: KnowledgeGraphService | None = None,
+    ) -> None:
         self.http = http_client or ReportHttpClient()
+        self.knowledge_graph = knowledge_graph_service or KnowledgeGraphService()
 
     async def save_extracted(self, session: ReportSession, payload: DataCollectionInput) -> ServiceResult:
         try:
@@ -101,6 +108,7 @@ class DataCollectionService:
                     online_error = exc
                 else:
                     if _has_collection_values(loaded):
+                        loaded = self.knowledge_graph.supplement_generation_context(session, loaded)
                         return ServiceResult(
                             status="succeeded",
                             gate_results=[QualityGateResult(gate="context", passed=True, message="data collection loaded")],
@@ -109,6 +117,7 @@ class DataCollectionService:
 
             session_snapshot = _coerce_session_collection_snapshot(session.collection_snapshot)
             if _has_collection_values(session_snapshot):
+                session_snapshot = self.knowledge_graph.supplement_generation_context(session, session_snapshot)
                 return ServiceResult(
                     status="succeeded",
                     gate_results=[
@@ -130,10 +139,29 @@ class DataCollectionService:
                 "collection_url": None,
             }
             if _has_collection_values(session_state):
+                session_state = self.knowledge_graph.supplement_generation_context(session, session_state)
                 return ServiceResult(
                     status="succeeded",
                     gate_results=[QualityGateResult(gate="context", passed=True, message="session data loaded")],
                     data=session_state,
+                )
+
+            kg_state = self.knowledge_graph.supplement_generation_context(
+                session,
+                {
+                    "collection_source": "knowledge_graph",
+                    "key_info_chapter": {},
+                    "key_info": {},
+                    "core_info": {},
+                    "system_key_info_chapter2": {},
+                    "collection_url": None,
+                },
+            )
+            if _has_collection_values(kg_state):
+                return ServiceResult(
+                    status="succeeded",
+                    gate_results=[QualityGateResult(gate="context", passed=True, message="knowledge graph data loaded")],
+                    data=kg_state,
                 )
 
             return ServiceResult(

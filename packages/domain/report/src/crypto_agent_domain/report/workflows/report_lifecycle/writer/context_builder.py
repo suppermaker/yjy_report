@@ -3,7 +3,13 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from crypto_agent_domain.report.tools import DependencyContextTool, ImageSessionReadTool, ToolExecutionContext, ToolExecutor
+from crypto_agent_domain.report.tools import (
+    DependencyContextTool,
+    ImageSessionReadTool,
+    KnowledgeGraphTool,
+    ToolExecutionContext,
+    ToolExecutor,
+)
 from crypto_agent_domain.report.capabilities.dependency_context_tool.tool import format_dependency_context
 from crypto_agent_domain.report.domain.score_summary.section_6_risk import format_section_6_text_context
 
@@ -28,6 +34,16 @@ class WriterContextBuilder:
         schema = require_chapter_schema(chapter_id)
         sliced_info = slice_chapter_key_info(state, chapter_id)
         context_parts = [f"【基本信息】\n{json.dumps(sliced_info, ensure_ascii=False)}\n"]
+        kg_result = await self.tool_executor.execute(
+            KnowledgeGraphTool.name,
+            {"action": "get_chapter_context", "chapter_id": chapter_id},
+            tool_context,
+        )
+        kg_payload = kg_result.result.data
+        if kg_payload.kg_status == "queried" and kg_payload.result:
+            context_parts.append("\n【Neo4j知识图谱上下文】\n")
+            context_parts.append(json.dumps(kg_payload.result, ensure_ascii=False))
+            context_parts.append("\n")
 
         if chapter_id == "section_6":
             context_parts.append(format_section_6_text_context(all_data))

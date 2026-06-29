@@ -9,6 +9,8 @@ from crypto_agent_domain.report.capabilities import (
     DependencyContextTool,
     DocumentEmbeddingTool,
     ImageSessionReadTool,
+    KnowledgeGraphExtractTool,
+    KnowledgeGraphTool,
     ScoreSummaryTool,
     StructuredInfoExtractTool,
     WriterArtifactStoreTool,
@@ -24,10 +26,12 @@ def build_default_tool_registry() -> ToolRegistry:
     registry.register(CoreInfoChapterMapTool)
     registry.register(DocumentEmbeddingTool)
     registry.register(StructuredInfoExtractTool)
+    registry.register(KnowledgeGraphExtractTool)
     registry.register(DependencyContextTool)
     registry.register(WriterArtifactStoreTool)
     registry.register(ImageSessionReadTool)
     registry.register(ScoreSummaryTool)
+    registry.register(KnowledgeGraphTool)
     return registry
 
 
@@ -38,6 +42,8 @@ def build_material_tool_registry() -> ToolRegistry:
     registry.register(CoreInfoChapterMapTool)
     registry.register(DocumentEmbeddingTool)
     registry.register(StructuredInfoExtractTool)
+    registry.register(KnowledgeGraphExtractTool)
+    registry.register(KnowledgeGraphTool)
     return registry
 
 
@@ -48,6 +54,7 @@ def build_writer_tool_registry() -> ToolRegistry:
     registry.register(WriterArtifactStoreTool)
     registry.register(ImageSessionReadTool)
     registry.register(ScoreSummaryTool)
+    registry.register(KnowledgeGraphTool)
     return registry
 
 

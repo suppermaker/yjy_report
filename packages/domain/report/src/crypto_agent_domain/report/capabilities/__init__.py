@@ -30,6 +30,19 @@ from .image_session_read_tool import (
     ImageSessionReadTool,
     ImageSessionReadToolClass,
 )
+from .knowledge_graph_extract_tool import (
+    KnowledgeGraphExtractInput,
+    KnowledgeGraphExtractIssue,
+    KnowledgeGraphExtractOutput,
+    KnowledgeGraphExtractTool,
+    KnowledgeGraphExtractToolClass,
+)
+from .knowledge_graph_tool import (
+    KnowledgeGraphTool,
+    KnowledgeGraphToolClass,
+    KnowledgeGraphToolInput,
+    KnowledgeGraphToolOutput,
+)
 from .score_summary_tool import (
     ScoreSummaryInput,
     ScoreSummaryOutput,
@@ -75,6 +88,15 @@ __all__ = [
     "ImageSessionReadOutput",
     "ImageSessionReadTool",
     "ImageSessionReadToolClass",
+    "KnowledgeGraphExtractInput",
+    "KnowledgeGraphExtractIssue",
+    "KnowledgeGraphExtractOutput",
+    "KnowledgeGraphExtractTool",
+    "KnowledgeGraphExtractToolClass",
+    "KnowledgeGraphTool",
+    "KnowledgeGraphToolClass",
+    "KnowledgeGraphToolInput",
+    "KnowledgeGraphToolOutput",
     "ScoreSummaryInput",
     "ScoreSummaryOutput",
     "ScoreSummaryTool",

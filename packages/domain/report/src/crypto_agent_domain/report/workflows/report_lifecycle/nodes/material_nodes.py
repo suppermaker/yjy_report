@@ -24,6 +24,7 @@ from ..services import (
     normalized_file_descriptors_from_sources,
     resolved_files_from_sources,
 )
+from ..services.knowledge_graph import KnowledgeGraphIngestInput, KnowledgeGraphService
 from .base import _emit_content, _fold_process_logs, _intent_from_state, _last_user_text, _session_from_state
 
 STRUCTURED_INFO_CHUNK_SIZE = 20_000
@@ -114,6 +115,41 @@ async def _persist_collection_snapshot(
     current_session.collection_snapshot = _collection_snapshot_from_data(data)
     await store.save_session(current_session, expected_sequence=current_session.sequence_number)
     return current_session
+
+
+async def _ingest_collection_to_knowledge_graph(
+    session: ReportSession,
+    data: dict[str, Any],
+    state: ReportState | dict[str, Any],
+    config: RunnableConfig,
+) -> dict[str, Any]:
+    service = KnowledgeGraphService()
+    if not service.is_enabled():
+        return {"kg_status": "disabled"}
+    await _emit_content("正在写入 Neo4j 知识图谱...\n", config)
+    material_result = dict(state.get("material_ingestion_result") or {})
+    result = service.ingest_report_materials(
+        session,
+        KnowledgeGraphIngestInput(
+            key_info=dict(data.get("key_info") or {}),
+            core_info=dict(data.get("core_info") or {}),
+            system_key_info_chapter2=dict(data.get("system_key_info_chapter2") or {}),
+            evidence_ids=list(material_result.get("evidence_ids") or []),
+            report_id=state.get("report_id"),
+            project_id=state.get("project_id"),
+            candidate_extraction=material_result.get("kg_candidate_extraction") or None,
+        ),
+    )
+    if result.status != "succeeded":
+        message = "Neo4j 知识图谱写入失败，请检查 REPORT_KG_* 配置和 Neo4j 服务状态。"
+        await _emit_content(message, config)
+        return {"kg_status": "failed", "service_result": result, "message": message}
+    kg_data = dict(result.data)
+    await _emit_content(
+        f"Neo4j 知识图谱写入完成：节点 {kg_data.get('node_count', 0)} 个，关系 {kg_data.get('relationship_count', 0)} 条。\n",
+        config,
+    )
+    return kg_data
 
 
 async def ingest_materials_node(state: ReportState, config: RunnableConfig) -> dict[str, Any]:
@@ -284,6 +320,13 @@ async def sync_collected_info_node(state: ReportState, config: RunnableConfig) -
             return {"service_result": result, "lifecycle_status": "failed", "messages": [AIMessage(content=message)]}
         data = dict(local_result.data)
         persisted_session = await _persist_collection_snapshot(store, session, data)
+        kg_result = await _ingest_collection_to_knowledge_graph(persisted_session, data, state, config)
+        if kg_result.get("kg_status") == "failed":
+            return {
+                "service_result": kg_result.get("service_result"),
+                "lifecycle_status": "failed",
+                "messages": [AIMessage(content=str(kg_result.get("message") or ""))],
+            }
         extraction_count = int((state.get("material_ingestion_result") or {}).get("extracted_field_count") or 0)
         message = (
             f"已完成结构化信息提取，共提取 {extraction_count} 个字段。"
@@ -308,6 +351,7 @@ async def sync_collected_info_node(state: ReportState, config: RunnableConfig) -
             "core_info": data.get("core_info", {}),
             "system_key_info_chapter2": data.get("system_key_info_chapter2", {}),
             "collection_url": None,
+            "knowledge_graph_result": kg_result,
             "final_message": message,
             "messages": [AIMessage(content=message)],
             "lifecycle_status": "passed",
@@ -315,6 +359,13 @@ async def sync_collected_info_node(state: ReportState, config: RunnableConfig) -
         }
     data = dict(result.data)
     persisted_session = await _persist_collection_snapshot(store, session, data)
+    kg_result = await _ingest_collection_to_knowledge_graph(persisted_session, data, state, config)
+    if kg_result.get("kg_status") == "failed":
+        return {
+            "service_result": kg_result.get("service_result"),
+            "lifecycle_status": "failed",
+            "messages": [AIMessage(content=str(kg_result.get("message") or ""))],
+        }
     collection_url = data.get("collection_url")
     if collection_url:
         extraction_count = int((state.get("material_ingestion_result") or {}).get("extracted_field_count") or 0)
@@ -338,6 +389,7 @@ async def sync_collected_info_node(state: ReportState, config: RunnableConfig) -
         "core_info": data.get("core_info", {}),
         "system_key_info_chapter2": data.get("system_key_info_chapter2", {}),
         "collection_url": collection_url,
+        "knowledge_graph_result": kg_result,
         "final_message": message,
         "messages": [AIMessage(content=message)],
         "lifecycle_status": "passed",

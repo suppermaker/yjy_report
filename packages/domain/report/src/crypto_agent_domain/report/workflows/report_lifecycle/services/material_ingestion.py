@@ -10,6 +10,7 @@ from crypto_agent_domain.report.tools import (
     AttachmentInfoTool,
     CoreInfoChapterMapTool,
     DocumentEmbeddingTool,
+    KnowledgeGraphExtractTool,
     StructuredInfoExtractTool,
     StructuredPromptSpec,
     ToolExecutionContext,
@@ -67,6 +68,8 @@ class MaterialIngestionResult(BaseModel):
     core_info: dict[str, Any] = Field(default_factory=dict)
     key_info: dict[str, Any] = Field(default_factory=dict)
     system_key_info_chapter2: dict[str, Any] = Field(default_factory=dict)
+    kg_candidate_extraction: dict[str, Any] = Field(default_factory=dict)
+    kg_candidate_issue_count: int = 0
     extracted_field_count: int = 0
     mapped_field_count: int = 0
     tool_issues: list[dict[str, Any]] = Field(default_factory=list)
@@ -250,6 +253,44 @@ class MaterialIngestionService:
                     evidence_ids.append(structured_id)
                 await _notify(payload.progress_callback, f"已保存结构化抽取快照，共提取 {extracted_field_count} 个字段。")
 
+        kg_candidate_extraction: dict[str, Any] = {}
+        kg_extraction_issues: list[dict[str, Any]] = []
+        if payload.text_chunks:
+            await _notify(payload.progress_callback, "正在抽取知识图谱候选事实...")
+            try:
+                kg_result = await self.tool_executor.execute(
+                    KnowledgeGraphExtractTool.name,
+                    {
+                        "text_chunks": payload.text_chunks,
+                        "system_name": str(_first_present(core_info.get("bSystemName"), key_info.get("系统名称"), "")),
+                    },
+                    context,
+                )
+            except Exception as exc:
+                LOGGER.exception("[report_ingestion] knowledge graph extraction tool failed")
+                kg_extraction_issues = [
+                    _tool_issue(
+                        "knowledge_graph_extract",
+                        f"tool_execution_failed:{exc.__class__.__name__}",
+                        {"error_class": exc.__class__.__name__, "message": str(exc)[:300]},
+                    )
+                ]
+            else:
+                kg_payload = kg_result.result.data
+                kg_candidate_extraction = kg_payload.extraction.model_dump(mode="json")
+                kg_extraction_issues = [
+                    *(_tool_issue("knowledge_graph_extract", issue.message, issue.model_dump(mode="json")) for issue in kg_payload.issues),
+                    *(_tool_issue("knowledge_graph_extract", str(issue.get("message") or issue), issue) for issue in kg_payload.validation_issues),
+                    *(
+                        _tool_issue("knowledge_graph_extract", issue.message, issue.model_dump(mode="json"))
+                        for issue in kg_payload.extraction.issues
+                    ),
+                ]
+                await _notify(
+                    payload.progress_callback,
+                    f"知识图谱候选事实抽取完成：实体 {len(kg_payload.extraction.entities)} 个，关系 {len(kg_payload.extraction.relationships)} 条，问题 {len(kg_extraction_issues)} 个。",
+                )
+
         if payload.require_structured_extraction and extracted_field_count == 0:
             failure_message = _structured_extraction_failure_message(extraction_issues)
             await _notify(payload.progress_callback, failure_message, frontend=True)
@@ -273,6 +314,8 @@ class MaterialIngestionService:
                     "tool_issues": extraction_issues,
                     "extracted_field_count": extracted_field_count,
                     "mapped_field_count": mapped_field_count,
+                    "kg_candidate_extraction": kg_candidate_extraction,
+                    "kg_candidate_issue_count": len(kg_extraction_issues),
                 },
             )
 
@@ -290,12 +333,15 @@ class MaterialIngestionService:
             core_info=core_info,
             key_info=key_info,
             system_key_info_chapter2=system_key_info_chapter2,
+            kg_candidate_extraction=kg_candidate_extraction,
+            kg_candidate_issue_count=len(kg_extraction_issues),
             extracted_field_count=extracted_field_count,
             mapped_field_count=mapped_field_count,
             tool_issues=[
                 *(_tool_issue("attachment", err) for err in attachment_parse_errors),
                 *(_tool_issue("document_embedding", item.get("error", ""), item) for item in embedding_issues),
                 *extraction_issues,
+                *kg_extraction_issues,
             ],
         )
         return ServiceResult(status="succeeded", data=result.model_dump(mode="json"))
@@ -397,6 +443,13 @@ def _is_present(value: Any) -> bool:
     if isinstance(value, (list, tuple, set, dict)) and not value:
         return False
     return True
+
+
+def _first_present(*values: Any) -> Any:
+    for value in values:
+        if _is_present(value):
+            return value
+    return ""
 
 
 def _present_values(values: dict[str, Any]) -> dict[str, Any]:
