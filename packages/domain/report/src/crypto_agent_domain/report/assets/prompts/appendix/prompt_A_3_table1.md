@@ -85,8 +85,11 @@ description: Migrated prompt asset for prompt_A_3_table1
 ### 测评对象标准清单约束
 你将接收到【参考数据：assessment_objects】。附录 A.3 的每个测评单元只能使用 `assessment_objects.device_computing`。
 - `identity`、`channel_sercurity`、`information_integrity`、`label_integrity`、`log_integrity`、`program_integrity` 六个测评单元的 `rooms[*].name` 必须逐字复用 `assessment_objects.device_computing[*].name`。
-- 每个测评单元均须覆盖标准清单中的全部设备对象；不适用时仍输出该设备对象并写明不适用事实。
+- 每个测评单元均须覆盖标准清单中已部署在被测系统内的全部设备对象；不适用时仍输出该设备对象并写明不适用事实。
 - 禁止新增、删除、合并、拆分或改写设备、数据库或安全组件。
+- A.3 测评对象通常指整机类密码设备、堡垒机、数据库、服务器等设备和计算对象；动态令牌、国密Ukey、防火墙属于资产或支撑安全组件，输入明确出现时可以在相关 `v1` 中作为资产/支撑措施体现，但不得新增为 A.3 测评对象行。
+- 加密网关一般归入密码产品或密码支撑措施，输入明确出现时优先在相关 `v1` 中作为密码产品体现；除非 `assessment_objects.device_computing` 标准清单明确将其列为设备和计算测评对象，否则不得新增为 A.3 测评对象行。
+- VPN 等对象只有在输入明确显示已部署在被测系统内且存在于 `assessment_objects.device_computing` 标准清单中时才可写入表内；仅作为外部网络条件、未部署对象、规划对象或示例出现时不得写入 `rooms`。
 
   ### 变量映射规则
   1. **var_A_3_table_1 (表格数据)**:

@@ -212,7 +212,7 @@ def test_score_summary_tool_calculates_section_7() -> None:
             {
                 "chapter_id": "section_7",
                 "all_data": {
-                    "section_5_2": {"var_5_2_table_1": {"v5": 88}},
+                    "section_5_2": {"var_5_2_table_1": {"v5": 100}},
                     "section_6": {"var_6_content_1": {"v1": 0, "v2": 1}},
                 },
                 "state_info": {"委托单位": "甲方", "系统名称": "系统A"},

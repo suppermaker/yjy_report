@@ -694,7 +694,7 @@ def calculate_7_summary(all_data: Dict[str, Any], state_info: Dict[str, Any]) ->
     var_6 = all_data.get("section_6", {}).get("var_6_content_1", {})
     high_risks = int(var_6.get("v1", 0))
     mid_risks = int(var_6.get("v2", 0))
-    conclusion = "不符合" if (high_risks > 0 or score < 60) else "符合" if score >= 85 else "基本符合"
+    conclusion = "不符合" if (high_risks > 0 or score < 60) else "符合" if score >= 100 else "基本符合"
     risk_level = "高" if high_risks > 0 else "中" if mid_risks > 0 else "低"
     return {"var_7_content_1": {"v1": client_name, "v2": system_name, "v3": str(score), "v4": risk_level, "v5": conclusion}}
 
