@@ -89,6 +89,7 @@ description: Migrated prompt asset for prompt_A_4_table1
 - `control_integrity`、`label_integrity` 使用 `assessment_objects.applications`。
 - `transmission_confidentiality`、`storage_confidentiality`、`transmission_integrity`、`storage_integrity` 使用 `assessment_objects.important_data`。
 - `non_repudiation` 使用 `assessment_objects.non_repudiation_scenarios`；若该清单为空，则输出不适用记录。
+- `non_repudiation` 按是否存在电子签章/签名验签场景判定：输入明确存在电子签章、电子签名或签名验签用于数据原发行为和接收行为时判定为符合；未部署或未涉及电子签章/签名验签时，该单元判定为不适用，不得判为不符合。
 所有输出的 `rooms[*].name` 必须逐字复用对应标准清单的 `name`，禁止新增、删除、合并、拆分或改写测评对象。
 
   ### 变量映射规则

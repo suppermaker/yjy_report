@@ -50,6 +50,7 @@ description: Migrated prompt asset for prompt_5_1_table1
   * 应用层原始得分为 0（不符合，系数0.0）
   * 经网络层弥补后，根据弥补程度给予部分得分（如0.125、0.25、0.5）
   * 修正后得分 = 应用层得分 + 网络层弥补得分
+  * 若没有任何修正项，表 5.1 使用 `/` 占位，不得输出“未提供”。
 
   ### 变量映射规则 (var_5_1_table_1)
     请生成包含以下结构的 JSON：
@@ -70,7 +71,7 @@ description: Migrated prompt asset for prompt_5_1_table1
   ### 输出格式要求 (Strict JSON)
   仅输出 JSON 数据，严禁包含任何 Markdown 标记或解释性文字。
 
-  ### 输出格式示例, 必须严格遵守以下结构，未知道的字段使用字符串"未提供"占位。
+  ### 输出格式示例, 必须严格遵守以下结构；无修正项时使用字符串"/"占位。
   ```json
   {
     "var_5_1_table_1": {
@@ -93,15 +94,15 @@ description: Migrated prompt asset for prompt_5_1_table1
   {
     "var_5_1_table_1": {
       "data_confidentiality": {
-        "unit": "未提供",
+        "unit": "重要数据传输机密性",
         "rooms": [
-          { "idx": 1, "name": "未提供", "v1": "未提供", "v2": "未提供", "v3": "未提供" }
+          { "idx": 1, "name": "/", "v1": "/", "v2": "/", "v3": "/" }
         ]
       },
       "data_integrity": {
-        "unit": "未提供",
+        "unit": "重要数据传输完整性",
         "rooms": [
-          { "idx": 1, "name": "未提供", "v1": "未提供", "v2": "未提供", "v3": "未提供" }
+          { "idx": 1, "name": "/", "v1": "/", "v2": "/", "v3": "/" }
         ]
       }
     }
