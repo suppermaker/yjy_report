@@ -235,6 +235,8 @@ def test_knowledge_graph_extract_tool_accepts_core_asset_candidate_set() -> None
     async def invoke(messages):
         system_prompt = str(messages[0].content)
         assert "properties.quantity" in system_prompt
+        assert "DEPLOYED_ON" in system_prompt
+        assert "PROTECTS_DATA" in system_prompt
         return json.dumps(
             {
                 "entities": [

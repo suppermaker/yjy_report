@@ -147,7 +147,9 @@ async def _ingest_collection_to_knowledge_graph(
         return {"kg_status": "failed", "service_result": result, "message": message}
     kg_data = dict(result.data)
     await _emit_content(
-        f"Neo4j 知识图谱写入完成：节点 {kg_data.get('node_count', 0)} 个，关系 {kg_data.get('relationship_count', 0)} 条。\n",
+        "Neo4j 知识图谱写入完成："
+        f"workspace_id={kg_data.get('workspace_id') or session.thread_id}，"
+        f"节点 {kg_data.get('node_count', 0)} 个，关系 {kg_data.get('relationship_count', 0)} 条。\n",
         config,
     )
     return kg_data

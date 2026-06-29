@@ -172,9 +172,12 @@ def _kg_extract_prompt(system_name: str) -> str:
 7. 原文出现专用机房、机房、UPS、空调、防雷接地等物理运行环境时，抽取为 PhysicalEnvironment；系统到物理环境使用 HAS_PHYSICAL_ENVIRONMENT。
 8. 原文出现门禁、IC卡、指纹、视频监控、摄像头、入侵检测、防火墙等安全设施时，抽取为 PhysicalSecurityFacility 或 NetworkDevice；系统到安全设施使用 HAS_SECURITY_FACILITY，系统到网络设备使用 HAS_NETWORK_DEVICE。
 9. 原文出现业务数据、日志数据、监控数据、用户身份信息、敏感数据、重要数据时，抽取为 ImportantData；系统到重要数据使用 HAS_IMPORTANT_DATA。
-10. 对数量描述要拆成有名称的实体；例如“2台数据库服务器”可输出一个名为“数据库服务器”的 Server，并在 properties.quantity 中记录数量。
-11. 信息不完整但实体名称和原文证据明确时也要抽取实体；不要因为缺少厂商、型号或证书号而放弃实体。
-12. 不要只抽取管理制度、人员、角色；如果同一段同时包含核心资产和管理信息，核心资产必须先进入 entities。
+10. 原文明确数据库/中间件/应用部署在服务器，或重要数据存储在数据库/服务器/应用中时，应输出 DEPLOYED_ON、STORED_IN、STORED_ON、BELONGS_TO 关系；端点不明确则不建边。
+11. 原文明确密码应用/密码产品保护重要数据或资产时，应输出 PROTECTS_DATA 或 PROTECTS_ASSET；端点不明确则不建边。比如“数据存储加密保护业务数据”应建立 CryptoApplication -> ImportantData 的 PROTECTS_DATA。
+12. 原文出现“敏感数据、业务数据、日志数据、监控数据采用/使用某密码应用或算法保护”时，应同时抽取 ImportantData、CryptoApplication、CryptoAlgorithm，并在应用到数据之间建立 PROTECTS_DATA。
+13. 对数量描述要拆成有名称的实体；例如“2台数据库服务器”可输出一个名为“数据库服务器”的 Server，并在 properties.quantity 中记录数量。
+14. 信息不完整但实体名称和原文证据明确时也要抽取实体；不要因为缺少厂商、型号或证书号而放弃实体。
+15. 不要只抽取管理制度、人员、角色；如果同一段同时包含核心资产和管理信息，核心资产必须先进入 entities。
 """.strip()
 
 

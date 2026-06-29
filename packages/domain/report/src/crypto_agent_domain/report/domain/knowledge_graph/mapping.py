@@ -261,15 +261,18 @@ def build_ingest_plan_from_report_data(
     for evidence_id in evidence_ids or []:
         if is_empty_value(evidence_id):
             continue
+        source_ref = str(evidence_id)
+        evidence_node_id = stable_instance_id(workspace_id, "Evidence", source_ref)
         evidence_node = KnowledgeGraphNode(
-            id=str(evidence_id),
+            id=evidence_node_id,
             labels=["Entity", "Evidence"],
             primary_label="Evidence",
             properties=_clean_properties(
                 {
                     **common,
-                    "id": str(evidence_id),
-                    "name": str(evidence_id),
+                    "id": evidence_node_id,
+                    "name": source_ref,
+                    "source_ref": source_ref,
                     "source_type": "report_lifecycle_evidence",
                 }
             ),

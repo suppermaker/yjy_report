@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Protocol
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -11,6 +11,8 @@ from crypto_agent_domain.report.domain.knowledge_graph import (
     CONTROLLED_QUERY_ACTIONS,
     KnowledgeGraphIngestPlan,
     build_ingest_plan_from_report_data,
+    chapter_context_keys,
+    collect_quality_flags,
     merge_kg_values,
 )
 from crypto_agent_domain.report.integrations.knowledge_graph import (
@@ -176,7 +178,7 @@ def _upsert_plan(tx: Any, plan: KnowledgeGraphIngestPlan) -> dict[str, int]:
         tx.run(
             f"MERGE (n:{labels} {{{match['property_key']}: $property_value}}) SET n += $properties",
             property_value=match["property_value"],
-            properties=node.properties,
+            properties=_node_upsert_properties(node, match),
         )
     for relationship in plan.relationships:
         rel_type = _safe_relationship(relationship.rel_type)
@@ -196,6 +198,33 @@ def _upsert_plan(tx: Any, plan: KnowledgeGraphIngestPlan) -> dict[str, int]:
             properties=relationship.properties,
         )
     return {"node_count": len(plan.nodes), "relationship_count": len(plan.relationships)}
+
+
+SCOPED_GLOBAL_NODE_PROPERTIES: frozenset[str] = frozenset(
+    {
+        "id",
+        "workspace_id",
+        "thread_id",
+        "owner_user_id",
+        "report_id",
+        "project_id",
+        "system_id",
+        "source_text",
+        "source_section",
+        "confidence",
+        "quality_flags",
+    }
+)
+
+
+def _node_upsert_properties(node: Any, match: dict[str, Any]) -> dict[str, Any]:
+    if GLOBAL_NODE_CONSTRAINT_KEYS.get(node.primary_label) == match.get("property_key"):
+        return {
+            key: value
+            for key, value in dict(node.properties).items()
+            if key not in SCOPED_GLOBAL_NODE_PROPERTIES
+        }
+    return node.properties
 
 
 def _node_match_key(node: Any) -> str:
@@ -249,6 +278,22 @@ def _query_action(tx: Any, payload: KnowledgeGraphQueryInput, workspace_id: str)
 def _generation_context(tx: Any, workspace_id: str) -> dict[str, Any]:
     system = _system(tx, workspace_id)
     assets = _assets(tx, workspace_id)
+    crypto_products = _crypto_products(tx, workspace_id)
+    important_data = _important_data(tx, workspace_id)
+    crypto_applications = _crypto_applications(tx, workspace_id)
+    data_protection = _data_protection(tx, workspace_id)
+    findings_bundle = _findings_and_evidence(tx, workspace_id)
+    evidences = _evidence(tx, workspace_id)
+    quality_flags = collect_quality_flags(
+        system,
+        assets,
+        crypto_products,
+        important_data,
+        crypto_applications,
+        data_protection,
+        findings_bundle.get("findings", []),
+        evidences,
+    )
     key_info: dict[str, Any] = {}
     core_info: dict[str, Any] = {}
     key_info_chapter: dict[str, Any] = {}
@@ -281,6 +326,13 @@ def _generation_context(tx: Any, workspace_id: str) -> dict[str, Any]:
     return {
         "system": system,
         "assets": assets,
+        "crypto_products": crypto_products,
+        "important_data": important_data,
+        "crypto_applications": crypto_applications,
+        "data_protection": data_protection,
+        "findings": findings_bundle.get("findings", []),
+        "evidences": evidences,
+        "quality_flags": quality_flags,
         "key_info": {key: value for key, value in key_info.items() if value},
         "core_info": {key: value for key, value in core_info.items() if value},
         "key_info_chapter": key_info_chapter,
@@ -322,28 +374,192 @@ def _assets(tx: Any, workspace_id: str) -> dict[str, list[dict[str, Any]]]:
 
 
 def _chapter_context(tx: Any, workspace_id: str, chapter_id: str) -> dict[str, Any]:
-    context = _generation_context(tx, workspace_id)
-    context["chapter_id"] = chapter_id
+    full_context = _generation_context(tx, workspace_id)
+    selected_keys = chapter_context_keys(chapter_id)
+    context = {"chapter_id": chapter_id, "context_keys": list(selected_keys)}
+    for key in selected_keys:
+        if key == "crypto":
+            context["crypto_products"] = full_context.get("crypto_products", [])
+            context["crypto_applications"] = full_context.get("crypto_applications", [])
+            continue
+        if key == "evidence":
+            context["evidences"] = full_context.get("evidences", [])
+            continue
+        if key in full_context:
+            context[key] = full_context[key]
     return context
 
 
 def _typed_context(tx: Any, workspace_id: str, action: str) -> dict[str, Any]:
-    label_by_action = {
-        "get_crypto_products": "CryptoProduct",
-        "get_important_data": "ImportantData",
-        "get_crypto_applications": "CryptoApplication",
-        "get_findings": "Finding",
-        "get_evidence": "Evidence",
-    }
     if action == "get_data_protection":
-        return {"data_protection": []}
-    label = label_by_action[action]
-    safe_label = _safe_label(label)
+        return {"data_protection": _data_protection(tx, workspace_id)}
+    if action == "get_crypto_products":
+        return {"crypto_products": _crypto_products(tx, workspace_id)}
+    if action == "get_important_data":
+        return {"important_data": _important_data(tx, workspace_id)}
+    if action == "get_crypto_applications":
+        return {"crypto_applications": _crypto_applications(tx, workspace_id)}
+    if action == "get_findings":
+        return _findings_and_evidence(tx, workspace_id)
+    if action == "get_evidence":
+        return {"evidences": _evidence(tx, workspace_id)}
+    return {}
+
+
+def _crypto_products(tx: Any, workspace_id: str) -> list[dict[str, Any]]:
     records = tx.run(
-        f"MATCH (node:{safe_label} {{workspace_id: $workspace_id}}) RETURN node ORDER BY coalesce(node.name, node.id)",
+        """
+        MATCH (system:System {workspace_id: $workspace_id})
+        MATCH (system)-[:HAS_CRYPTO_PRODUCT]->(product:CryptoProduct)
+        OPTIONAL MATCH (product)-[:HAS_PRODUCT_TYPE]->(product_type:ProductType)
+        OPTIONAL MATCH (product)-[:USES_ALGORITHM]->(algorithm:CryptoAlgorithm)
+        OPTIONAL MATCH (product)-[:HAS_USAGE]->(usage:CryptoUsage)
+        WITH product,
+             collect(DISTINCT product_type) AS product_types,
+             collect(DISTINCT algorithm) AS algorithms,
+             collect(DISTINCT usage) AS usages
+        RETURN product, product_types, algorithms, usages
+        ORDER BY coalesce(product.name, product.id)
+        """,
         workspace_id=workspace_id,
     )
-    return {action.removeprefix("get_"): [_node_properties(record["node"]) for record in records]}
+    output: list[dict[str, Any]] = []
+    for record in records:
+        item = _node_properties(record["product"])
+        item["product_types"] = [_node_properties(node) for node in record["product_types"] if node is not None]
+        item["algorithms"] = [_node_properties(node) for node in record["algorithms"] if node is not None]
+        item["usages"] = [_node_properties(node) for node in record["usages"] if node is not None]
+        output.append(item)
+    return output
+
+
+def _important_data(tx: Any, workspace_id: str) -> list[dict[str, Any]]:
+    records = tx.run(
+        """
+        MATCH (system:System {workspace_id: $workspace_id})
+        MATCH (system)-[:HAS_IMPORTANT_DATA]->(data:ImportantData)
+        OPTIONAL MATCH (data)-[:HAS_DATA_CATEGORY]->(category:DataCategory)
+        OPTIONAL MATCH (data)-[:BELONGS_TO]->(application:BusinessApplication)
+        OPTIONAL MATCH (data)-[:STORED_ON]->(server:Server)
+        OPTIONAL MATCH (data)-[:STORED_IN]->(database:DatabaseSystem)
+        WITH data,
+             collect(DISTINCT category) AS categories,
+             collect(DISTINCT application) AS applications,
+             collect(DISTINCT server) AS servers,
+             collect(DISTINCT database) AS databases
+        RETURN data, categories, applications, servers, databases
+        ORDER BY coalesce(data.name, data.id)
+        """,
+        workspace_id=workspace_id,
+    )
+    output: list[dict[str, Any]] = []
+    for record in records:
+        item = _node_properties(record["data"])
+        item["data_categories"] = [_node_properties(node) for node in record["categories"] if node is not None]
+        item["business_applications"] = [_node_properties(node) for node in record["applications"] if node is not None]
+        item["servers"] = [_node_properties(node) for node in record["servers"] if node is not None]
+        item["databases"] = [_node_properties(node) for node in record["databases"] if node is not None]
+        output.append(item)
+    return output
+
+
+def _crypto_applications(tx: Any, workspace_id: str) -> list[dict[str, Any]]:
+    records = tx.run(
+        """
+        MATCH (system:System {workspace_id: $workspace_id})
+        MATCH (system)-[:HAS_CRYPTO_APPLICATION]->(application:CryptoApplication)
+        OPTIONAL MATCH (application)-[:USES_PRODUCT]->(product:CryptoProduct)
+        OPTIONAL MATCH (application)-[:USES_ALGORITHM]->(algorithm:CryptoAlgorithm)
+        OPTIONAL MATCH (application)-[:HAS_USAGE]->(usage:CryptoUsage)
+        OPTIONAL MATCH (application)-[:SATISFIES]->(requirement:SecurityRequirement)
+        OPTIONAL MATCH (application)-[:PROTECTS_DATA]->(data:ImportantData)
+        WITH application,
+             collect(DISTINCT product) AS products,
+             collect(DISTINCT algorithm) AS algorithms,
+             collect(DISTINCT usage) AS usages,
+             collect(DISTINCT requirement) AS requirements,
+             collect(DISTINCT data) AS protected_data
+        RETURN application, products, algorithms, usages, requirements, protected_data
+        ORDER BY coalesce(application.name, application.id)
+        """,
+        workspace_id=workspace_id,
+    )
+    output: list[dict[str, Any]] = []
+    for record in records:
+        item = _node_properties(record["application"])
+        item["products"] = [_node_properties(node) for node in record["products"] if node is not None]
+        item["algorithms"] = [_node_properties(node) for node in record["algorithms"] if node is not None]
+        item["usages"] = [_node_properties(node) for node in record["usages"] if node is not None]
+        item["requirements"] = [_node_properties(node) for node in record["requirements"] if node is not None]
+        item["protected_data"] = [_node_properties(node) for node in record["protected_data"] if node is not None]
+        output.append(item)
+    return output
+
+
+def _data_protection(tx: Any, workspace_id: str) -> dict[str, Any]:
+    records = tx.run(
+        """
+        MATCH (:System {workspace_id: $workspace_id})-[:HAS_CRYPTO_APPLICATION]->(application:CryptoApplication)
+        MATCH (application)-[protection]->(protected)
+        WHERE type(protection) IN ['PROTECTS_DATA', 'PROTECTS_ASSET']
+        OPTIONAL MATCH (application)-[context_relationship]->(context)
+        WHERE type(context_relationship) IN ['USES_PRODUCT', 'USES_ALGORITHM', 'HAS_USAGE', 'SATISFIES']
+        WITH application, protected, protection,
+             collect(DISTINCT context) AS context_nodes,
+             collect(DISTINCT context_relationship) AS context_relationships
+        RETURN [application, protected] + context_nodes AS nodes,
+               [protection] + context_relationships AS relationships
+        """,
+        workspace_id=workspace_id,
+    )
+    nodes: list[Any] = []
+    relationships: list[Any] = []
+    for record in records:
+        nodes.extend([node for node in record["nodes"] if node is not None])
+        relationships.extend([rel for rel in record["relationships"] if rel is not None])
+    return {"nodes": _unique_nodes(nodes), "relationships": _unique_relationships(relationships)}
+
+
+def _findings_and_evidence(tx: Any, workspace_id: str) -> dict[str, Any]:
+    records = tx.run(
+        """
+        MATCH (report:Report {workspace_id: $workspace_id})-[:HAS_FINDING]->(finding:Finding)
+        OPTIONAL MATCH (item:ComplianceItem)-[:HAS_FINDING]->(finding)
+        OPTIONAL MATCH (finding)-[:SUPPORTED_BY]->(evidence:Evidence)
+        WITH finding,
+             collect(DISTINCT item) AS compliance_items,
+             collect(DISTINCT evidence) AS evidences
+        RETURN finding, compliance_items, evidences
+        ORDER BY coalesce(finding.severity, ''), coalesce(finding.name, finding.id)
+        """,
+        workspace_id=workspace_id,
+    )
+    findings: list[dict[str, Any]] = []
+    evidence_by_id: dict[str, dict[str, Any]] = {}
+    for record in records:
+        item = _node_properties(record["finding"])
+        item["compliance_items"] = [_node_properties(node) for node in record["compliance_items"] if node is not None]
+        item["evidences"] = [_node_properties(node) for node in record["evidences"] if node is not None]
+        findings.append(item)
+        for evidence in item["evidences"]:
+            evidence_id = str(evidence.get("id") or evidence.get("name") or len(evidence_by_id))
+            evidence_by_id[evidence_id] = evidence
+    for evidence in _evidence(tx, workspace_id):
+        evidence_id = str(evidence.get("id") or evidence.get("name") or len(evidence_by_id))
+        evidence_by_id[evidence_id] = evidence
+    return {"findings": findings, "evidences": list(evidence_by_id.values())}
+
+
+def _evidence(tx: Any, workspace_id: str) -> list[dict[str, Any]]:
+    records = tx.run(
+        """
+        MATCH (:Report {workspace_id: $workspace_id})-[:HAS_EVIDENCE]->(evidence:Evidence)
+        RETURN evidence
+        ORDER BY coalesce(evidence.name, evidence.id)
+        """,
+        workspace_id=workspace_id,
+    )
+    return [_node_properties(record["evidence"]) for record in records]
 
 
 def _search_entities(tx: Any, workspace_id: str, query: str) -> list[dict[str, Any]]:
@@ -359,6 +575,48 @@ def _search_entities(tx: Any, workspace_id: str, query: str) -> list[dict[str, A
         query=query,
     )
     return [_node_properties(record["node"]) for record in records]
+
+
+def _relationship_properties(relationship: Any) -> dict[str, Any]:
+    if relationship is None:
+        return {}
+    properties = {str(key): value for key, value in dict(relationship).items()}
+    properties["type"] = relationship.type
+    properties["start_id"] = _node_stable_id(relationship.start_node)
+    properties["end_id"] = _node_stable_id(relationship.end_node)
+    return properties
+
+
+def _node_stable_id(node: Any) -> str | None:
+    if node is None:
+        return None
+    properties = dict(node)
+    value = properties.get("id") or properties.get("code") or properties.get("name")
+    return str(value) if value is not None else str(node.element_id)
+
+
+def _unique_nodes(nodes: list[Any]) -> list[dict[str, Any]]:
+    seen: set[str] = set()
+    output: list[dict[str, Any]] = []
+    for node in nodes:
+        key = str(node.element_id)
+        if key in seen:
+            continue
+        seen.add(key)
+        output.append(_node_properties(node))
+    return output
+
+
+def _unique_relationships(relationships: list[Any]) -> list[dict[str, Any]]:
+    seen: set[str] = set()
+    output: list[dict[str, Any]] = []
+    for relationship in relationships:
+        key = str(relationship.element_id)
+        if key in seen:
+            continue
+        seen.add(key)
+        output.append(_relationship_properties(relationship))
+    return output
 
 
 def _node_properties(node: Any) -> dict[str, Any]:
