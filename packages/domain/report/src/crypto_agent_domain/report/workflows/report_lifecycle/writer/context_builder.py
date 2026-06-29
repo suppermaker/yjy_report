@@ -17,6 +17,13 @@ from crypto_agent_domain.report.domain.score_summary.section_6_risk import forma
 from ..lifecycle import ReportSession
 from ..services.planning import require_chapter_schema, slice_chapter_key_info
 
+WRITER_SOURCE_PRIORITY_TEXT = (
+    "【信息源优先级】\n"
+    "- 优先采用【基本信息】中的结构化抽取、数据收集系统或会话快照字段；这些字段非空时不得被 Neo4j 覆盖。\n"
+    "- 【Neo4j知识图谱上下文】只用于补充基本信息中的空字段、资产关系、保护关系、证据和质量标记。\n"
+    "- 当两类信息存在差异时，以【基本信息】非空字段为准，并仅把 Neo4j 作为关系证据参考。\n"
+)
+
 
 class WriterContextBuilder:
     def __init__(self, tool_executor: ToolExecutor) -> None:
@@ -34,7 +41,7 @@ class WriterContextBuilder:
     ) -> str:
         schema = require_chapter_schema(chapter_id)
         sliced_info = slice_chapter_key_info(state, chapter_id)
-        context_parts = [f"【基本信息】\n{json.dumps(sliced_info, ensure_ascii=False)}\n"]
+        context_parts = [WRITER_SOURCE_PRIORITY_TEXT, f"\n【基本信息】\n{json.dumps(sliced_info, ensure_ascii=False)}\n"]
         kg_result = await self.tool_executor.execute(
             KnowledgeGraphTool.name,
             {"action": "get_chapter_context", "chapter_id": chapter_id},

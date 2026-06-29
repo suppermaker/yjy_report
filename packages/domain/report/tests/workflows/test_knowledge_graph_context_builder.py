@@ -81,6 +81,9 @@ def test_writer_context_builder_prefetches_knowledge_graph_context() -> None:
             tool_context=ToolExecutionContext(thread_id="chat-1", user_id="user-1"),
         )
 
+        assert "【信息源优先级】" in context
+        assert "基本信息】中的结构化抽取、数据收集系统或会话快照字段" in context
+        assert "这些字段非空时不得被 Neo4j 覆盖" in context
         assert "【基本信息】" in context
         assert "已有系统" in context
         assert "结构化抽取的主要功能" in context
