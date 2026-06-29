@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import inspect
 import logging
 from typing import Any
@@ -151,6 +152,12 @@ class MaterialIngestionService:
         extracted_field_count = 0
         mapped_field_count = 0
         extraction_issues: list[dict[str, Any]] = []
+        kg_candidate_extraction: dict[str, Any] = {}
+        kg_extraction_issues: list[dict[str, Any]] = []
+        kg_entity_count = 0
+        kg_relationship_count = 0
+        structured_task = None
+        kg_task = None
         if payload.text_chunks and payload.prompts:
             await _notify(
                 payload.progress_callback,
@@ -161,34 +168,29 @@ class MaterialIngestionService:
                 payload.progress_callback,
                 f"结构化字段抽取输入：文本分块 {len(payload.text_chunks)} 个，抽取提示 {len(payload.prompts)} 组。",
             )
-            try:
-                extract_result = await self.tool_executor.execute(
-                    StructuredInfoExtractTool.name,
-                    {
-                        "text_chunks": payload.text_chunks,
-                        "prompts": [self._prompt_to_dict(prompt) for prompt in payload.prompts],
-                        "conflict_resolution": payload.conflict_resolution,
-                        "max_prompts_per_call": payload.structured_max_prompts_per_call,
-                    },
+            structured_task = asyncio.create_task(self._run_structured_extract(payload, context))
+        if payload.text_chunks:
+            await _notify(payload.progress_callback, "正在抽取知识图谱候选事实...", frontend=True)
+            kg_task = asyncio.create_task(
+                self._run_kg_extract(
+                    payload,
                     context,
+                    system_name=str(_first_present(core_info.get("bSystemName"), key_info.get("系统名称"), "")),
                 )
-            except Exception as exc:
-                LOGGER.exception("[report_ingestion] structured extraction tool failed")
-                extraction_issues = [
-                    _tool_issue(
-                        "structured_extract",
-                        f"tool_execution_failed:{exc.__class__.__name__}",
-                        {"error_class": exc.__class__.__name__, "message": str(exc)[:300]},
-                    )
-                ]
-                merged_info = {}
-            else:
-                extract_payload = extract_result.result.data
-                extraction_issues = [
-                    _tool_issue("structured_extract", issue.message, issue.model_dump(mode="json"))
-                    for issue in extract_payload.issues
-                ]
-                merged_info = dict(extract_payload.merged_info)
+            )
+
+        if structured_task is not None and kg_task is not None:
+            structured_result, kg_result = await asyncio.gather(structured_task, kg_task)
+            merged_info, extraction_issues = structured_result
+            kg_candidate_extraction, kg_extraction_issues, kg_entity_count, kg_relationship_count = kg_result
+        elif structured_task is not None:
+            merged_info, extraction_issues = await structured_task
+        else:
+            merged_info = {}
+        if kg_task is not None and structured_task is None:
+            kg_candidate_extraction, kg_extraction_issues, kg_entity_count, kg_relationship_count = await kg_task
+
+        if structured_task is not None:
             await _notify(payload.progress_callback, f"结构化模型返回 {len(merged_info)} 个候选字段。")
             for key, value in merged_info.items():
                 normalized_key = _normalize_info_key(key)
@@ -253,43 +255,12 @@ class MaterialIngestionService:
                     evidence_ids.append(structured_id)
                 await _notify(payload.progress_callback, f"已保存结构化抽取快照，共提取 {extracted_field_count} 个字段。")
 
-        kg_candidate_extraction: dict[str, Any] = {}
-        kg_extraction_issues: list[dict[str, Any]] = []
-        if payload.text_chunks:
-            await _notify(payload.progress_callback, "正在抽取知识图谱候选事实...")
-            try:
-                kg_result = await self.tool_executor.execute(
-                    KnowledgeGraphExtractTool.name,
-                    {
-                        "text_chunks": payload.text_chunks,
-                        "system_name": str(_first_present(core_info.get("bSystemName"), key_info.get("系统名称"), "")),
-                    },
-                    context,
-                )
-            except Exception as exc:
-                LOGGER.exception("[report_ingestion] knowledge graph extraction tool failed")
-                kg_extraction_issues = [
-                    _tool_issue(
-                        "knowledge_graph_extract",
-                        f"tool_execution_failed:{exc.__class__.__name__}",
-                        {"error_class": exc.__class__.__name__, "message": str(exc)[:300]},
-                    )
-                ]
-            else:
-                kg_payload = kg_result.result.data
-                kg_candidate_extraction = kg_payload.extraction.model_dump(mode="json")
-                kg_extraction_issues = [
-                    *(_tool_issue("knowledge_graph_extract", issue.message, issue.model_dump(mode="json")) for issue in kg_payload.issues),
-                    *(_tool_issue("knowledge_graph_extract", str(issue.get("message") or issue), issue) for issue in kg_payload.validation_issues),
-                    *(
-                        _tool_issue("knowledge_graph_extract", issue.message, issue.model_dump(mode="json"))
-                        for issue in kg_payload.extraction.issues
-                    ),
-                ]
-                await _notify(
-                    payload.progress_callback,
-                    f"知识图谱候选事实抽取完成：实体 {len(kg_payload.extraction.entities)} 个，关系 {len(kg_payload.extraction.relationships)} 条，问题 {len(kg_extraction_issues)} 个。",
-                )
+        if kg_task is not None:
+            await _notify(
+                payload.progress_callback,
+                f"知识图谱候选事实抽取完成：实体 {kg_entity_count} 个，关系 {kg_relationship_count} 条，问题 {len(kg_extraction_issues)} 个。",
+                frontend=True,
+            )
 
         if payload.require_structured_extraction and extracted_field_count == 0:
             failure_message = _structured_extraction_failure_message(extraction_issues)
@@ -404,6 +375,75 @@ class MaterialIngestionService:
         if isinstance(prompt, StructuredPromptSpec):
             return prompt.model_dump(mode="json")
         return dict(prompt)
+
+    async def _run_structured_extract(
+        self,
+        payload: MaterialIngestionInput,
+        context: ToolExecutionContext,
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        try:
+            extract_result = await self.tool_executor.execute(
+                StructuredInfoExtractTool.name,
+                {
+                    "text_chunks": payload.text_chunks,
+                    "prompts": [self._prompt_to_dict(prompt) for prompt in payload.prompts],
+                    "conflict_resolution": payload.conflict_resolution,
+                    "max_prompts_per_call": payload.structured_max_prompts_per_call,
+                },
+                context,
+            )
+        except Exception as exc:
+            LOGGER.exception("[report_ingestion] structured extraction tool failed")
+            return {}, [
+                _tool_issue(
+                    "structured_extract",
+                    f"tool_execution_failed:{exc.__class__.__name__}",
+                    {"error_class": exc.__class__.__name__, "message": str(exc)[:300]},
+                )
+            ]
+        extract_payload = extract_result.result.data
+        return dict(extract_payload.merged_info), [
+            _tool_issue("structured_extract", issue.message, issue.model_dump(mode="json"))
+            for issue in extract_payload.issues
+        ]
+
+    async def _run_kg_extract(
+        self,
+        payload: MaterialIngestionInput,
+        context: ToolExecutionContext,
+        *,
+        system_name: str,
+    ) -> tuple[dict[str, Any], list[dict[str, Any]], int, int]:
+        try:
+            kg_result = await self.tool_executor.execute(
+                KnowledgeGraphExtractTool.name,
+                {"text_chunks": payload.text_chunks, "system_name": system_name},
+                context,
+            )
+        except Exception as exc:
+            LOGGER.exception("[report_ingestion] knowledge graph extraction tool failed")
+            return {}, [
+                _tool_issue(
+                    "knowledge_graph_extract",
+                    f"tool_execution_failed:{exc.__class__.__name__}",
+                    {"error_class": exc.__class__.__name__, "message": str(exc)[:300]},
+                )
+            ], 0, 0
+        kg_payload = kg_result.result.data
+        issues = [
+            *(_tool_issue("knowledge_graph_extract", issue.message, issue.model_dump(mode="json")) for issue in kg_payload.issues),
+            *(_tool_issue("knowledge_graph_extract", str(issue.get("message") or issue), issue) for issue in kg_payload.validation_issues),
+            *(
+                _tool_issue("knowledge_graph_extract", issue.message, issue.model_dump(mode="json"))
+                for issue in kg_payload.extraction.issues
+            ),
+        ]
+        return (
+            kg_payload.extraction.model_dump(mode="json"),
+            issues,
+            len(kg_payload.extraction.entities),
+            len(kg_payload.extraction.relationships),
+        )
 
 
 def _normalize_info_key(key: str) -> str:
