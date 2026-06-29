@@ -11,6 +11,7 @@ from crypto_agent_domain.report.tools import (
     ToolExecutor,
 )
 from crypto_agent_domain.report.capabilities.dependency_context_tool.tool import format_dependency_context
+from crypto_agent_domain.report.domain.knowledge_graph import format_chapter_context_summary
 from crypto_agent_domain.report.domain.score_summary.section_6_risk import format_section_6_text_context
 
 from ..lifecycle import ReportSession
@@ -41,9 +42,10 @@ class WriterContextBuilder:
         )
         kg_payload = kg_result.result.data
         if kg_payload.kg_status == "queried" and kg_payload.result:
-            context_parts.append("\n【Neo4j知识图谱上下文】\n")
-            context_parts.append(json.dumps(kg_payload.result, ensure_ascii=False))
-            context_parts.append("\n")
+            kg_context_text = format_chapter_context_summary(dict(kg_payload.result))
+            if kg_context_text:
+                context_parts.append("\n")
+                context_parts.append(kg_context_text)
 
         if chapter_id == "section_6":
             context_parts.append(format_section_6_text_context(all_data))

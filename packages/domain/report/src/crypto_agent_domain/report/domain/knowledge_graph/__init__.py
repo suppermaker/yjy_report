@@ -5,7 +5,7 @@ from .candidate import (
     KnowledgeGraphCandidateRelationship,
     parse_candidate_extraction,
 )
-from .context import chapter_context_keys, collect_quality_flags
+from .context import chapter_context_keys, collect_quality_flags, format_chapter_context_summary
 from .mapping import build_ingest_plan_from_report_data, merge_kg_values
 from .schema import (
     ASSET_RELATIONSHIPS,
@@ -38,6 +38,7 @@ __all__ = [
     "build_ingest_plan_from_report_data",
     "chapter_context_keys",
     "collect_quality_flags",
+    "format_chapter_context_summary",
     "is_empty_value",
     "merge_kg_values",
     "parse_candidate_extraction",

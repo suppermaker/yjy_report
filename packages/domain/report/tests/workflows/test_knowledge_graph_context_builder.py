@@ -25,7 +25,40 @@ class FakeKnowledgeGraphTool(KnowledgeGraphToolClass):
             data=KnowledgeGraphToolOutput(
                 status="succeeded",
                 kg_status="queried",
-                result={"chapter_id": args.chapter_id, "system": {"name": "政务服务平台"}},
+                result={
+                    "chapter_id": args.chapter_id,
+                    "context_keys": ["system", "assets", "crypto", "data_protection"],
+                    "system": {"name": "政务服务平台"},
+                    "assets": {
+                        "servers": [{"id": "server-1", "name": "应用服务器"}],
+                        "databases": [{"id": "db-1", "name": "MySQL数据库"}],
+                    },
+                    "crypto_products": [
+                        {
+                            "id": "product-1",
+                            "name": "签名验签服务器",
+                            "algorithms": [{"name": "SM2"}],
+                        }
+                    ],
+                    "crypto_applications": [
+                        {
+                            "id": "app-1",
+                            "name": "数据存储加密",
+                            "protected_data": [{"id": "data-1", "name": "业务数据"}],
+                        }
+                    ],
+                    "data_protection": {
+                        "nodes": [{"id": "app-1", "name": "数据存储加密"}, {"id": "data-1", "name": "业务数据"}],
+                        "relationships": [
+                            {
+                                "type": "PROTECTS_DATA",
+                                "start_id": "app-1",
+                                "end_id": "data-1",
+                                "source_text": "数据存储加密保护业务数据",
+                            }
+                        ],
+                    },
+                },
             )
         )
 
@@ -47,5 +80,14 @@ def test_writer_context_builder_prefetches_knowledge_graph_context() -> None:
 
         assert "【Neo4j知识图谱上下文】" in context
         assert "政务服务平台" in context
+        assert "【资产事实】" in context
+        assert "服务器：应用服务器" in context
+        assert "数据库：MySQL数据库" in context
+        assert "【密码能力事实】" in context
+        assert "签名验签服务器" in context
+        assert "算法=SM2" in context
+        assert "【保护关系事实】" in context
+        assert "数据存储加密 -[PROTECTS_DATA]-> 业务数据" in context
+        assert '"system"' not in context
 
     asyncio.run(run())
