@@ -14,8 +14,10 @@ from crypto_agent_domain.report.tools import KnowledgeGraphToolClass, ToolExecut
 from crypto_agent_domain.report.tools.core import ToolExecutionContext, ToolRegistry
 from crypto_agent_domain.report.workflows.report_lifecycle.lifecycle import ReportSession
 from crypto_agent_domain.report.workflows.report_lifecycle.services.knowledge_graph import (
+    GLOBAL_NODE_CONSTRAINT_KEYS,
     KnowledgeGraphQueryInput,
     KnowledgeGraphService,
+    _node_match,
 )
 from crypto_agent_domain.report.workflows.report_lifecycle.services.data_collection import (
     DataCollectionInput,
@@ -90,6 +92,22 @@ def test_merge_kg_values_only_fills_empty_values() -> None:
     assert merged["部署环境"] == "生产"
     assert merged["主要功能"] == "政务服务"
     assert merged["嵌套"] == {"a": "补齐", "b": "已有"}
+
+
+def test_global_dictionary_node_uses_constraint_key_match() -> None:
+    node = KnowledgeGraphNode(
+        id="chat-1:crypto_algorithm:sm4",
+        labels=["Entity", "CryptoAlgorithm"],
+        primary_label="CryptoAlgorithm",
+        properties={"id": "chat-1:crypto_algorithm:sm4", "name": "SM4"},
+    )
+
+    match = _node_match(node)
+
+    assert GLOBAL_NODE_CONSTRAINT_KEYS["CryptoAlgorithm"] == "name"
+    assert match["primary_label"] == "CryptoAlgorithm"
+    assert match["property_key"] == "name"
+    assert match["property_value"] == "SM4"
 
 
 def test_knowledge_graph_service_rejects_free_or_unknown_action() -> None:

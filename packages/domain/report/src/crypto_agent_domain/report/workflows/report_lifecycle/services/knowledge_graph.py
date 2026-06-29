@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -20,6 +21,18 @@ from crypto_agent_domain.report.integrations.knowledge_graph import (
 
 from ..lifecycle import ErrorCode, QualityGateResult, ReportSession, ServiceResult
 from ..lifecycle.errors import sanitize_error_details
+
+LOGGER = logging.getLogger("crypto_agent.report.knowledge_graph")
+
+GLOBAL_NODE_CONSTRAINT_KEYS: dict[str, str] = {
+    "CryptoAlgorithm": "name",
+    "CryptoUsage": "name",
+    "SecurityRequirement": "name",
+    "ProductType": "code",
+    "DataCategory": "code",
+    "EvaluationCriterion": "code",
+    "Threat": "code",
+}
 
 
 class KnowledgeGraphQueryInput(BaseModel):
@@ -156,27 +169,58 @@ class KnowledgeGraphService:
 
 
 def _upsert_plan(tx: Any, plan: KnowledgeGraphIngestPlan) -> dict[str, int]:
+    node_matches = {_node_match_key(node): _node_match(node) for node in plan.nodes}
     for node in plan.nodes:
-        labels = ":".join(_safe_label(label) for label in node.labels)
+        match = node_matches[node.id]
+        labels = ":".join(_safe_label(label) for label in match["labels"])
         tx.run(
-            f"MERGE (n:{labels} {{id: $id}}) SET n += $properties",
-            id=node.id,
+            f"MERGE (n:{labels} {{{match['property_key']}: $property_value}}) SET n += $properties",
+            property_value=match["property_value"],
             properties=node.properties,
         )
     for relationship in plan.relationships:
         rel_type = _safe_relationship(relationship.rel_type)
+        start_match = node_matches.get(relationship.start_id, _id_match(relationship.start_id))
+        end_match = node_matches.get(relationship.end_id, _id_match(relationship.end_id))
+        start_label = f":{_safe_label(start_match['primary_label'])}" if start_match.get("primary_label") else ""
+        end_label = f":{_safe_label(end_match['primary_label'])}" if end_match.get("primary_label") else ""
         tx.run(
             f"""
-            MATCH (start {{id: $start_id}})
-            MATCH (end {{id: $end_id}})
+            MATCH (start{start_label} {{{start_match['property_key']}: $start_value}})
+            MATCH (end{end_label} {{{end_match['property_key']}: $end_value}})
             MERGE (start)-[relationship:{rel_type}]->(end)
             SET relationship += $properties
             """,
-            start_id=relationship.start_id,
-            end_id=relationship.end_id,
+            start_value=start_match["property_value"],
+            end_value=end_match["property_value"],
             properties=relationship.properties,
         )
     return {"node_count": len(plan.nodes), "relationship_count": len(plan.relationships)}
+
+
+def _node_match_key(node: Any) -> str:
+    return str(node.id)
+
+
+def _node_match(node: Any) -> dict[str, Any]:
+    constraint_key = GLOBAL_NODE_CONSTRAINT_KEYS.get(node.primary_label)
+    if constraint_key and node.properties.get(constraint_key) not in (None, ""):
+        return {
+            "labels": [node.primary_label],
+            "primary_label": node.primary_label,
+            "property_key": constraint_key,
+            "property_value": node.properties[constraint_key],
+        }
+    return _id_match(node.id, primary_label=node.primary_label, labels=node.labels)
+
+
+def _id_match(node_id: str, *, primary_label: str | None = None, labels: list[str] | None = None) -> dict[str, Any]:
+    return {
+        "labels": labels or ([primary_label] if primary_label else []),
+        "primary_label": primary_label,
+        "property_key": "id",
+        "property_value": node_id,
+    }
 
 
 def _query_action(tx: Any, payload: KnowledgeGraphQueryInput, workspace_id: str) -> dict[str, Any]:
@@ -358,6 +402,7 @@ def _safe_relationship(value: str) -> str:
 
 
 def _failed_result(exc: Exception, message: str) -> ServiceResult:
+    LOGGER.exception("[knowledge_graph] %s", message)
     details = sanitize_error_details({"error_class": type(exc).__name__, "gate": "context"})
     return ServiceResult(
         status="failed",

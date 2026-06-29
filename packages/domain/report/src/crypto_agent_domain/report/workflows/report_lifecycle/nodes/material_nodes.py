@@ -125,6 +125,7 @@ async def _ingest_collection_to_knowledge_graph(
 ) -> dict[str, Any]:
     service = KnowledgeGraphService()
     if not service.is_enabled():
+        await _emit_content("Neo4j 知识图谱未启用，跳过入图。\n", config)
         return {"kg_status": "disabled"}
     await _emit_content("正在写入 Neo4j 知识图谱...\n", config)
     material_result = dict(state.get("material_ingestion_result") or {})
@@ -150,6 +151,18 @@ async def _ingest_collection_to_knowledge_graph(
         config,
     )
     return kg_data
+
+
+async def _ensure_collection_in_knowledge_graph(
+    session: ReportSession,
+    data: dict[str, Any],
+    state: ReportState | dict[str, Any],
+    config: RunnableConfig,
+) -> dict[str, Any]:
+    existing = dict(state.get("knowledge_graph_result") or {})
+    if existing.get("kg_status") == "ingested":
+        return existing
+    return await _ingest_collection_to_knowledge_graph(session, data, state, config)
 
 
 async def ingest_materials_node(state: ReportState, config: RunnableConfig) -> dict[str, Any]:
@@ -291,6 +304,22 @@ async def ingest_materials_node(state: ReportState, config: RunnableConfig) -> d
             "messages": [AIMessage(content=message)],
         }
     data = dict(result.data)
+    early_kg_result = await _ensure_collection_in_knowledge_graph(
+        session,
+        {
+            "key_info": data.get("key_info", {}),
+            "core_info": data.get("core_info", {}),
+            "system_key_info_chapter2": data.get("system_key_info_chapter2", {}),
+        },
+        {**state, "material_ingestion_result": data},
+        config,
+    )
+    if early_kg_result.get("kg_status") == "failed":
+        return {
+            "service_result": early_kg_result.get("service_result"),
+            "lifecycle_status": "failed",
+            "messages": [AIMessage(content=str(early_kg_result.get("message") or ""))],
+        }
     updates = {
         "service_result": result,
         "material_ingestion_result": data,
@@ -300,6 +329,7 @@ async def ingest_materials_node(state: ReportState, config: RunnableConfig) -> d
         "key_info": data.get("key_info", {}),
         "core_info": data.get("core_info", {}),
         "system_key_info_chapter2": data.get("system_key_info_chapter2", {}),
+        "knowledge_graph_result": early_kg_result,
     }
     return updates
 
@@ -320,7 +350,7 @@ async def sync_collected_info_node(state: ReportState, config: RunnableConfig) -
             return {"service_result": result, "lifecycle_status": "failed", "messages": [AIMessage(content=message)]}
         data = dict(local_result.data)
         persisted_session = await _persist_collection_snapshot(store, session, data)
-        kg_result = await _ingest_collection_to_knowledge_graph(persisted_session, data, state, config)
+        kg_result = await _ensure_collection_in_knowledge_graph(persisted_session, data, state, config)
         if kg_result.get("kg_status") == "failed":
             return {
                 "service_result": kg_result.get("service_result"),
@@ -359,7 +389,7 @@ async def sync_collected_info_node(state: ReportState, config: RunnableConfig) -
         }
     data = dict(result.data)
     persisted_session = await _persist_collection_snapshot(store, session, data)
-    kg_result = await _ingest_collection_to_knowledge_graph(persisted_session, data, state, config)
+    kg_result = await _ensure_collection_in_knowledge_graph(persisted_session, data, state, config)
     if kg_result.get("kg_status") == "failed":
         return {
             "service_result": kg_result.get("service_result"),

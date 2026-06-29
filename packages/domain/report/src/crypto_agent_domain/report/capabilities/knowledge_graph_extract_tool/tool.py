@@ -2,15 +2,17 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
-import logging
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from pydantic import ValidationError
 
 from crypto_agent_domain.report.capabilities.structured_info_extract_tool.tool import parse_json_object
-from crypto_agent_domain.report.domain.knowledge_graph.candidate import parse_candidate_extraction
+from crypto_agent_domain.report.domain.knowledge_graph.candidate import (
+    ALLOWED_CANDIDATE_PROPERTIES,
+    parse_candidate_extraction,
+)
 from crypto_agent_domain.report.domain.knowledge_graph.schema import ASSET_RELATIONSHIPS, RELATIONSHIP_TYPES
 from crypto_agent_domain.report.integrations import build_default_report_client_provider, retry_model_request
 from crypto_agent_domain.report.tools.base import ToolResult
@@ -127,6 +129,11 @@ async def _invoke_candidate_json(
 
 def _kg_extract_prompt(system_name: str) -> str:
     asset_relationships = json.dumps(ASSET_RELATIONSHIPS, ensure_ascii=False, indent=2)
+    allowed_properties = json.dumps(
+        {label: sorted(properties) for label, properties in ALLOWED_CANDIDATE_PROPERTIES.items()},
+        ensure_ascii=False,
+        indent=2,
+    )
     relationship_types = json.dumps(sorted(RELATIONSHIP_TYPES), ensure_ascii=False)
     return f"""
 你是密评报告知识图谱候选事实抽取器。只输出 JSON 对象，不输出 Markdown。
@@ -152,6 +159,22 @@ def _kg_extract_prompt(system_name: str) -> str:
 5. 关系必须有原文明确证据；没有明确端点或明确证据时不要输出 relationship，改写入 issues。
 6. 不允许输出 Cypher，不允许发明 label、relationship type 或属性名。
 7. source_text 必须摘录能证明该实体或关系的原文短句。
+
+允许的 properties：{allowed_properties}
+
+核心资产抽取要求：
+1. 必须优先抽取部署环境、服务器部署、网络结构、安全区域、密码应用、重要数据中的资产事实。
+2. 原文出现 VMware ESXi、Windows Server、Linux、物理服务器、虚拟服务器、应用服务器、数据库服务器、日志审计服务器、加密服务器、监控服务器时，抽取为 Server；系统到服务器使用 HAS_SERVER。
+3. 原文出现 MySQL、Oracle、PostgreSQL、SQL Server、数据库管理系统时，抽取为 DatabaseSystem；系统到数据库使用 USES_DATABASE。
+4. 原文出现 Apache Tomcat、Nginx、JDK、WebLogic、Redis、Kafka、中间件或运行环境组件时，抽取为 Middleware；系统到中间件使用 HAS_MIDDLEWARE。
+5. 原文出现加密网关、签名验签服务器、服务器密码机、加密卡、密码产品、商用密码产品时，抽取为 CryptoProduct；系统到密码产品使用 HAS_CRYPTO_PRODUCT。
+6. 原文出现 SM2、SM3、SM4、AES、RSA、SHA-256、国密算法、密码算法时，抽取为 CryptoAlgorithm；若原文明确某产品或应用使用该算法，再建立 USES_ALGORITHM。
+7. 原文出现专用机房、机房、UPS、空调、防雷接地等物理运行环境时，抽取为 PhysicalEnvironment；系统到物理环境使用 HAS_PHYSICAL_ENVIRONMENT。
+8. 原文出现门禁、IC卡、指纹、视频监控、摄像头、入侵检测、防火墙等安全设施时，抽取为 PhysicalSecurityFacility 或 NetworkDevice；系统到安全设施使用 HAS_SECURITY_FACILITY，系统到网络设备使用 HAS_NETWORK_DEVICE。
+9. 原文出现业务数据、日志数据、监控数据、用户身份信息、敏感数据、重要数据时，抽取为 ImportantData；系统到重要数据使用 HAS_IMPORTANT_DATA。
+10. 对数量描述要拆成有名称的实体；例如“2台数据库服务器”可输出一个名为“数据库服务器”的 Server，并在 properties.quantity 中记录数量。
+11. 信息不完整但实体名称和原文证据明确时也要抽取实体；不要因为缺少厂商、型号或证书号而放弃实体。
+12. 不要只抽取管理制度、人员、角色；如果同一段同时包含核心资产和管理信息，核心资产必须先进入 entities。
 """.strip()
 
 

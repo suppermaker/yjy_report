@@ -9,6 +9,7 @@ from ..context import ReportState
 from ..lifecycle import IntentKind, UserIntent
 from ..runtime_config import _build_lifecycle_store, _configurable, _lifecycle_runtime_config, _require_config_value
 from ..routing import _plain_orchestrator_lifecycle_intent
+from ..services import has_report_material_source
 from .base import _emit_content
 
 async def load_session_node(state: ReportState, config: RunnableConfig) -> dict[str, Any]:
@@ -44,6 +45,8 @@ async def parse_intent_node(state: ReportState, config: RunnableConfig) -> dict[
             or state.get("intent_kind")
             or _plain_orchestrator_lifecycle_intent(state)
         )
+        if raw_intent is None and has_report_material_source(dict(state)):
+            raw_intent = "manage_materials"
         if raw_intent is None:
             raise ValueError("intent_kind is required for lifecycle orchestrator.")
         intent = UserIntent(

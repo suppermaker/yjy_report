@@ -405,4 +405,23 @@ def _first_present(*values: Any) -> Any:
 
 
 def _clean_properties(properties: dict[str, Any]) -> dict[str, Any]:
-    return {str(key): value for key, value in properties.items() if value is not None}
+    output: dict[str, Any] = {}
+    for key, value in properties.items():
+        normalized = _neo4j_property_value(value)
+        if normalized is not None:
+            output[str(key)] = normalized
+    return output
+
+
+def _neo4j_property_value(value: Any) -> Any:
+    if value is None:
+        return None
+    if isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, (list, tuple, set)):
+        if all(item is None or isinstance(item, (str, int, float, bool)) for item in value):
+            return [item for item in value if item is not None]
+        return json.dumps(list(value), ensure_ascii=False)
+    if isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False)
+    return str(value)
