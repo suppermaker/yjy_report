@@ -72,12 +72,19 @@ def test_writer_context_builder_prefetches_knowledge_graph_context() -> None:
         context = await builder.build(
             chapter_id="section_2_1",
             session=ReportSession(thread_id="chat-1", owner_user_id="user-1"),
-            state={"key_info_chapter": {"section_2_1": {"系统名称": "已有系统"}}},
+            state={
+                "key_info": {"主要功能": "结构化抽取的主要功能", "部署环境": "结构化抽取的部署环境"},
+                "key_info_chapter": {"section_2_1": {"系统名称": "已有系统"}},
+            },
             all_data={},
             dependency_context_cache={},
             tool_context=ToolExecutionContext(thread_id="chat-1", user_id="user-1"),
         )
 
+        assert "【基本信息】" in context
+        assert "已有系统" in context
+        assert "结构化抽取的主要功能" in context
+        assert "结构化抽取的部署环境" in context
         assert "【Neo4j知识图谱上下文】" in context
         assert "政务服务平台" in context
         assert "【资产事实】" in context
@@ -89,5 +96,32 @@ def test_writer_context_builder_prefetches_knowledge_graph_context() -> None:
         assert "【保护关系事实】" in context
         assert "数据存储加密 -[PROTECTS_DATA]-> 业务数据" in context
         assert '"system"' not in context
+
+    asyncio.run(run())
+
+
+def test_writer_context_builder_keeps_extracted_fields_and_chapter2_kg_patch() -> None:
+    async def run() -> None:
+        registry = ToolRegistry()
+        registry.register(FakeKnowledgeGraphTool())
+        builder = WriterContextBuilder(ToolExecutor(registry))
+
+        context = await builder.build(
+            chapter_id="section_2_4_4",
+            session=ReportSession(thread_id="chat-1", owner_user_id="user-1"),
+            state={
+                "key_info": {"服务器部署": "结构化抽取的服务器部署", "部署环境": "结构化抽取的部署环境"},
+                "system_key_info_chapter2": {
+                    "section_2_4_4": {"dSystemAssetServers": [{"name": "KG补全的应用服务器"}]}
+                },
+            },
+            all_data={},
+            dependency_context_cache={},
+            tool_context=ToolExecutionContext(thread_id="chat-1", user_id="user-1"),
+        )
+
+        assert "结构化抽取的服务器部署" in context
+        assert "结构化抽取的部署环境" in context
+        assert "KG补全的应用服务器" in context
 
     asyncio.run(run())

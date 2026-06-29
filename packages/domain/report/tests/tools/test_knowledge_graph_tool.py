@@ -19,6 +19,7 @@ from crypto_agent_domain.report.workflows.report_lifecycle.services.knowledge_gr
     KnowledgeGraphService,
     KnowledgeGraphSettings,
     _chapter_context,
+    _generation_context,
     _node_match,
 )
 from crypto_agent_domain.report.workflows.report_lifecycle.services.data_collection import (
@@ -237,6 +238,51 @@ def test_chapter_context_returns_section_specific_structured_graph_summary() -> 
     assert context["assets"]["servers"][0]["name"] == "应用服务器"
     assert context["crypto_products"][0]["algorithms"][0]["name"] == "SM2"
     assert "findings" not in context
+
+
+def test_generation_context_maps_kg_assets_to_chapter2_sections() -> None:
+    class FakeTx:
+        def run(self, query, **params):
+            if "RETURN system" in query:
+                return FakeResult([{"system": FakeNode(["Entity", "System"], {"id": "sys-1", "name": "政务系统"})}])
+            if "RETURN type(relationship) AS relationship_type, node" in query:
+                return FakeResult(
+                    [
+                        {
+                            "relationship_type": "HAS_CRYPTO_PRODUCT",
+                            "node": FakeNode(["Entity", "CryptoProduct"], {"id": "product-1", "name": "签名验签服务器"}),
+                        },
+                        {
+                            "relationship_type": "HAS_SERVER",
+                            "node": FakeNode(["Entity", "Server"], {"id": "server-1", "name": "应用服务器"}),
+                        },
+                        {
+                            "relationship_type": "USES_DATABASE",
+                            "node": FakeNode(["Entity", "DatabaseSystem"], {"id": "db-1", "name": "MySQL数据库"}),
+                        },
+                    ]
+                )
+            if "RETURN product, product_types, algorithms, usages" in query:
+                return FakeResult([])
+            if "RETURN data, categories, applications, servers, databases" in query:
+                return FakeResult([])
+            if "RETURN application, products, algorithms, usages, requirements, protected_data" in query:
+                return FakeResult([])
+            if "RETURN [application, protected] + context_nodes AS nodes" in query:
+                return FakeResult([])
+            if "RETURN finding, compliance_items, evidences" in query:
+                return FakeResult([])
+            if "RETURN evidence" in query:
+                return FakeResult([])
+            raise AssertionError(query)
+
+    context = _generation_context(FakeTx(), "chat-1")
+    chapter2 = context["system_key_info_chapter2"]
+
+    assert chapter2["section_2_4_3"]["dSystemAssetPasswordProducts"][0]["name"] == "签名验签服务器"
+    assert chapter2["section_2_4_4"]["dSystemAssetServers"][0]["name"] == "应用服务器"
+    assert chapter2["section_2_4_6"]["dSystemAssetDatabaseManagementSystem"][0]["name"] == "MySQL数据库"
+    assert "dSystemAssetServers" not in chapter2
 
 
 def test_data_collection_load_generation_fills_empty_fields_from_knowledge_graph() -> None:

@@ -177,8 +177,20 @@ def require_chapter_schema(chapter_id: str) -> ChapterSchema:
 
 
 def slice_chapter_key_info(state: dict[str, Any], chapter_id: str) -> dict[str, Any]:
+    schema = require_chapter_schema(chapter_id)
+    key_info = state.get("key_info", {})
+    if isinstance(key_info, dict):
+        if schema.key_info_filter is None:
+            sliced = {str(key): value for key, value in key_info.items()}
+        else:
+            sliced = {field: key_info.get(field, "") for field in schema.key_info_filter}
+    else:
+        sliced = {}
+
     key_info_chapter = state.get("key_info_chapter", {})
-    sliced = dict(key_info_chapter.get(chapter_id, {}) if isinstance(key_info_chapter, dict) else {})
+    chapter_info = key_info_chapter.get(chapter_id, {}) if isinstance(key_info_chapter, dict) else {}
+    if isinstance(chapter_info, dict):
+        sliced.update(chapter_info)
     if chapter_id == "system_info_table":
         core_info = state.get("core_info", {})
         if isinstance(core_info, dict):

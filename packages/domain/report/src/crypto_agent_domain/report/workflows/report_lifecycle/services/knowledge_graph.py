@@ -322,7 +322,9 @@ def _generation_context(tx: Any, workspace_id: str) -> dict[str, Any]:
     for asset_key, items in assets.items():
         if not items:
             continue
-        system_key_info_chapter2[_chapter2_field_for_asset_key(asset_key)] = items
+        chapter_id, field_name = _chapter2_location_for_asset_key(asset_key)
+        system_key_info_chapter2.setdefault(chapter_id, {})
+        system_key_info_chapter2[chapter_id][field_name] = items
     return {
         "system": system,
         "assets": assets,
@@ -630,21 +632,21 @@ def _node_properties(node: Any) -> dict[str, Any]:
     return properties
 
 
-def _chapter2_field_for_asset_key(asset_key: str) -> str:
+def _chapter2_location_for_asset_key(asset_key: str) -> tuple[str, str]:
     mapping = {
-        "physical_environments": "dSystemAssetPhysicalEnvironment",
-        "security_facilities": "dSystemAssetSecurityFacilities",
-        "servers": "dSystemAssetServers",
-        "network_devices": "dSystemAssetNetworkSecurityDevices",
-        "databases": "dSystemAssetDatabaseManagementSystem",
-        "business_applications": "dSystemAssetCriticalBusinessApplications",
-        "crypto_products": "dSystemAssetPasswordProducts",
-        "important_data": "dSystemAssetSystemImportantData",
-        "management_documents": "dSystemAssetSecurityManagementDocuments",
-        "persons": "dSystemAssetPersonnelManagement",
-        "crypto_services": "eSystemAssetPasswordServiceProvider",
+        "physical_environments": ("section_2_4_1", "dSystemAssetPhysicalEnvironment"),
+        "security_facilities": ("section_2_4_2", "dSystemAssetSecurityFacilities"),
+        "crypto_products": ("section_2_4_3", "dSystemAssetPasswordProducts"),
+        "servers": ("section_2_4_4", "dSystemAssetServers"),
+        "network_devices": ("section_2_4_5", "dSystemAssetNetworkSecurityDevices"),
+        "databases": ("section_2_4_6", "dSystemAssetDatabaseManagementSystem"),
+        "business_applications": ("section_2_4_7", "dSystemAssetCriticalBusinessApplications"),
+        "important_data": ("section_2_4_8", "dSystemAssetSystemImportantData"),
+        "management_documents": ("section_2_4_9", "dSystemAssetSecurityManagementDocuments"),
+        "persons": ("section_2_4_10", "dSystemAssetPersonnelManagement"),
+        "crypto_services": ("section_2_5", "eSystemAssetPasswordServiceProvider"),
     }
-    return mapping.get(asset_key, asset_key)
+    return mapping.get(asset_key, ("section_2", asset_key))
 
 
 def _safe_label(value: str) -> str:
