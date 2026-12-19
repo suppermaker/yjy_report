@@ -1,21 +1,11 @@
 import json
-import os
-from pathlib import Path
 from typing import Dict, List, Optional, Union
-from urllib.parse import urlsplit
 
-from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from crypto_agent_core.runtime.services.chat import chat_service
-from crypto_agent_domain.report.tools.report_tools.writer_artifact_store_tool import default_writer_output_dir
-
-REPORT_DOWNLOAD_ROOTS_ENV = "REPORT_DOWNLOAD_ROOTS"
-REPORT_RUNTIME_ROOT_ENV = "CRYPTO_AGENT_REPORT_RUNTIME_ROOT"
-DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-REPORT_DOWNLOAD_REDIRECT_HOSTS_ENV = "REPORT_DOWNLOAD_REDIRECT_HOSTS"
-DEFAULT_REPORT_DOWNLOAD_REDIRECT_HOSTS = {"s3.cryptollm.net"}
 
 # ==================== 数据模型 (OpenAI 兼容) ====================
 
@@ -45,16 +35,26 @@ class ChatCompletionRequest(BaseModel):
 # ==================== OpenAI 兼容格式化工具 ====================
 
 
-def build_sse_chunk(run_id: str, content: str, model: str) -> str:
-    """构建 OpenAI 兼容的 SSE 数据包"""
+def build_sse_chunk(
+    run_id: str,
+    content: str,
+    model: str,
+    *,
+    role: str | None = None,
+    finish_reason: str | None = None,
+) -> str:
+    """构建 OpenAI 兼容的 SSE 数据包。"""
+    delta = {"content": content}
+    if role is not None:
+        delta["role"] = role
     data = {
         "id": f"chatcmpl-{run_id}",
         "object": "chat.completion.chunk",
         "created": 1677652288,
         "model": model,
-        "choices": [{"index": 0, "delta": {"content": content}, "finish_reason": None}],
+        "choices": [{"index": 0, "delta": delta, "finish_reason": finish_reason}],
     }
-    return f"data: {json.dumps(data)}\n\n"
+    return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
 def build_thinking_sse(run_id: str, model: str, is_start: bool) -> str:
@@ -68,56 +68,6 @@ def build_thinking_sse(run_id: str, model: str, is_start: bool) -> str:
 router = APIRouter(prefix="/v1", tags=["chat"])
 
 
-def _download_allowed_roots() -> list[Path]:
-    roots = [default_writer_output_dir().resolve()]
-    runtime_root = os.environ.get(REPORT_RUNTIME_ROOT_ENV)
-    if runtime_root:
-        roots.append(Path(runtime_root).expanduser().resolve())
-    extra_roots = os.environ.get(REPORT_DOWNLOAD_ROOTS_ENV)
-    if extra_roots:
-        roots.extend(Path(root).expanduser().resolve() for root in extra_roots.split(os.pathsep) if root.strip())
-    return roots
-
-
-def _is_relative_to(path: Path, root: Path) -> bool:
-    try:
-        path.relative_to(root)
-        return True
-    except ValueError:
-        return False
-
-
-def _allowed_redirect_hosts() -> set[str]:
-    raw_hosts = os.environ.get(REPORT_DOWNLOAD_REDIRECT_HOSTS_ENV)
-    if not raw_hosts:
-        return set(DEFAULT_REPORT_DOWNLOAD_REDIRECT_HOSTS)
-    return {host.strip().lower() for host in raw_hosts.split(",") if host.strip()}
-
-
-def _resolve_download_redirect_url(url: str) -> str:
-    parsed = urlsplit(url)
-    if parsed.scheme != "https":
-        raise HTTPException(status_code=400, detail="download redirect url must use https")
-    if parsed.hostname is None or parsed.hostname.lower() not in _allowed_redirect_hosts():
-        raise HTTPException(status_code=403, detail="download redirect host is not allowed")
-    if not parsed.path.lower().endswith(".docx"):
-        raise HTTPException(status_code=400, detail="only .docx report files can be downloaded")
-    if not parsed.query:
-        raise HTTPException(status_code=400, detail="download redirect url must include signed query")
-    return url
-
-
-def _resolve_download_file(path: str) -> Path:
-    target = Path(path).expanduser().resolve()
-    if target.suffix.lower() != ".docx":
-        raise HTTPException(status_code=400, detail="only .docx report files can be downloaded")
-    if not any(_is_relative_to(target, root) for root in _download_allowed_roots()):
-        raise HTTPException(status_code=403, detail="report path is outside allowed output roots")
-    if not target.is_file():
-        raise HTTPException(status_code=404, detail="report file not found")
-    return target
-
-
 @router.post("/chat/completions")
 async def chat_completions(request: ChatCompletionRequest):
     request.model = "密测智能体"
@@ -128,8 +78,6 @@ async def chat_completions(request: ChatCompletionRequest):
     user_id = request.metadata.user_id if request.metadata else None
     if not chat_id:
         raise HTTPException(status_code=400, detail="chat_id is required in metadata")
-    if not user_id:
-        raise HTTPException(status_code=400, detail="user_id is required in metadata")
 
     # 转换消息格式
     agent_messages = chat_service.convert_messages(
@@ -140,10 +88,12 @@ async def chat_completions(request: ChatCompletionRequest):
 
         async def sse_generator():
             """将业务事件流转换为 SSE 格式"""
+            sent_role = False
             async for event in chat_service.stream_chat(
                 messages=agent_messages, model=request.model, chat_id=chat_id, user_id=user_id
             ):
                 if event.type == "done":
+                    yield build_sse_chunk(event.run_id, "", request.model, finish_reason="stop")
                     yield "data: [DONE]\n\n"
                     return
 
@@ -159,7 +109,13 @@ async def chat_completions(request: ChatCompletionRequest):
                     yield build_sse_chunk(event.run_id, event.data, request.model)
 
                 elif event.type == "content" and event.data:
-                    yield build_sse_chunk(event.run_id, event.data, request.model)
+                    yield build_sse_chunk(
+                        event.run_id,
+                        event.data,
+                        request.model,
+                        role="assistant" if not sent_role else None,
+                    )
+                    sent_role = True
 
         return StreamingResponse(
             sse_generator(),
@@ -197,21 +153,6 @@ async def chat_completions(request: ChatCompletionRequest):
         }
 
 
-@router.get("/report/download")
-async def download_report(path: str = Query(..., description="Absolute report .docx path under report output root")):
-    target = _resolve_download_file(path)
-    return FileResponse(
-        path=target,
-        filename=target.name,
-        media_type=DOCX_MEDIA_TYPE,
-    )
-
-
-@router.get("/report/download-url")
-async def download_report_url(url: str = Query(..., description="Signed https report download URL")):
-    return RedirectResponse(_resolve_download_redirect_url(url), status_code=307)
-
-
 @router.get("/models")
 async def list_models():
     """OpenAI兼容的模型列表"""
@@ -219,7 +160,7 @@ async def list_models():
         "object": "list",
         "data": [
             {
-                "id": "bjx",
+                "id": "密测智能体",
                 "object": "model",
                 "created": 1677610602,
                 "owned_by": "custom",
@@ -231,3 +172,5 @@ async def list_models():
 @router.get("/health")
 async def health_check():
     return {"status": "healthy"}
+
+

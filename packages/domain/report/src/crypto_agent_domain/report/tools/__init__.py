@@ -65,8 +65,8 @@ _CAPABILITY_EXPORTS = {
 }
 _INTEGRATION_EXPORTS = {
     "ChatModelSpec",
-    "DASHSCOPE_OPENAI_CLIENT",
-    "DASHSCOPE_EMBEDDING_MODEL",
+    "REPORT_OPENAI_CLIENT",
+    "REPORT_EMBEDDING_MODEL",
     "EmbeddingModelSpec",
     "MilvusVectorStoreSpec",
     "OpenAICompatibleSpec",

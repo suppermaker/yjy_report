@@ -1,14 +1,13 @@
 from http import HTTPStatus
 import json
-# import dashscope
-from openai import OpenAI
-from .config import DASHSCOPE_API_KEY, MODEL_CONFIG, API_BASE_URL
-
-# 初始化 OpenAI 客户端 (兼容 vLLM, Ollama, 阿里云开源版)
-client = OpenAI(
-    api_key=DASHSCOPE_API_KEY,
-    base_url=API_BASE_URL
+from crypto_agent_domain.report.integrations import (
+    build_default_report_client_provider,
+    get_report_vision_model_name,
+    report_llm_extra_body,
 )
+from .config import MODEL_CONFIG
+
+client = build_default_report_client_provider().build_report_openai_client()
 
 # --- 映射表：Model Category Code -> Variable Name ---
 SECTION_MAPPING = {
@@ -138,12 +137,13 @@ def call_qwen_vl(base64_str: str) -> dict:
 
         # 3. 发起调用
         response = client.chat.completions.create(
-            model=MODEL_CONFIG['model'],
+            model=get_report_vision_model_name(),
             messages=messages,
             temperature=MODEL_CONFIG.get('temperature', 0.1),
             top_p=MODEL_CONFIG.get('top_p', 0.1),
             max_tokens=MODEL_CONFIG.get('max_tokens', 4096),
-            response_format={"type": "json_object"}
+            response_format={"type": "json_object"},
+            extra_body=report_llm_extra_body(),
         )
 
         # 4. 解析结果
@@ -190,12 +190,13 @@ def call_qwen_text(prompt: str, max_tokens: int = 100, temperature: float = 0.1)
         ]
 
         response = client.chat.completions.create(
-            model=MODEL_CONFIG['model'],  # 复用配置，qwen2.5-vl 也支持纯文本
+            model=get_report_vision_model_name(),
             messages=messages,
             temperature=temperature,
             top_p=MODEL_CONFIG.get('top_p', 0.1),
             max_tokens=max_tokens,
-            response_format={"type": "json_object"}
+            response_format={"type": "json_object"},
+            extra_body=report_llm_extra_body(),
         )
 
         content = response.choices[0].message.content

@@ -3,22 +3,17 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
-from crypto_agent_infra.llm.embedding.qwen import qwen_text_embedding_v4
+from crypto_agent_domain.report.integrations import build_default_report_client_provider
+from crypto_agent_domain.report.integrations.qa_index import COLLECTION_NAME, QA_INDEX_FILENAME
 from crypto_agent_infra.storage.vector.base import CollectionConfig, VectorIndexType
 from crypto_agent_infra.storage.vector.milvus_store import MilvusVectorStore
 
-COLLECTION_NAME = os.getenv("REPORT_QA_COLLECTION", "report_qa_collection")
 
-MILVUS_URI = os.getenv(
-    "REPORT_QA_MILVUS_LOCAL_URI",
-    os.getenv(
-        "MILVUS_URI",
-        str((Path(__file__).resolve().parent / "milvus_0.6b.db").resolve()),
-    ),
-)
+MILVUS_URI = os.getenv("REPORT_QA_MILVUS_LOCAL_URI") or (
+    os.getenv("MILVUS_URI") if os.getenv("REPORT_QA_VECTOR_STORE_MODE", "local") == "server" else None
+) or str(Path(__file__).resolve().parent / QA_INDEX_FILENAME)
 
 MAX_EMBED_CHARS = int(os.getenv("REPORT_QA_MAX_EMBED_CHARS", "9000"))
-_LOCAL_LITE_PATH: Path | None = None
 _HEADER_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 _QID_PATTERN = re.compile(r"^Q\d{5}$")
 _STD_CODE_RE = re.compile(
@@ -40,38 +35,10 @@ def _looks_like_db_path(value: str) -> bool:
     return path.suffix == ".db" or path.exists()
 
 
-def _start_milvus_lite(db_path: Path, address: str) -> str:
-    global _LOCAL_LITE_PATH
-
-    from milvus_lite.server_manager import server_manager_instance
-
-    db_path = db_path.expanduser().resolve()
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    uri = server_manager_instance.start_and_get_uri(str(db_path), address)
-    if uri is None:
-        raise RuntimeError(f"Failed to start milvus-lite for {db_path}")
-    _LOCAL_LITE_PATH = db_path
-    return f"http://{address}"
-
-
 def _resolve_milvus_uri() -> str:
-    uri = MILVUS_URI
-    if _looks_like_db_path(uri):
-        address = os.getenv("REPORT_QA_MILVUS_LITE_ADDRESS", "127.0.0.1:19530")
-        return _start_milvus_lite(Path(uri), address)
-    if "://" not in uri:
-        return f"http://{uri}"
-    return uri
-
-
-def _release_milvus_lite() -> None:
-    if os.getenv("REPORT_QA_MILVUS_LITE_KEEP") == "1":
-        return
-    if _LOCAL_LITE_PATH is None:
-        return
-    from milvus_lite.server_manager import server_manager_instance
-
-    server_manager_instance.release_server(str(_LOCAL_LITE_PATH))
+    if _looks_like_db_path(MILVUS_URI):
+        return str(Path(MILVUS_URI).expanduser().resolve())
+    return MILVUS_URI if "://" in MILVUS_URI else f"http://{MILVUS_URI}"
 
 
 def _split_markdown_row(line: str) -> List[str]:
@@ -361,13 +328,15 @@ def main() -> None:
 
     local_mode = _looks_like_db_path(MILVUS_URI)
     milvus_uri = _resolve_milvus_uri()
-    vector_store = MilvusVectorStore(
-        uri=milvus_uri,
-        db_name=os.getenv("REPORT_QA_MILVUS_DB", "db_crypto_report"),
-        user=os.getenv("REPORT_QA_MILVUS_USER", "user_crypto_report"),
-        pwd=os.getenv("REPORT_QA_MILVUS_PWD", "xidianDBA"),
-    )
-
+    if local_mode:
+        vector_store = MilvusVectorStore(uri=milvus_uri, db_name="default", user="", pwd="")
+    else:
+        vector_store = MilvusVectorStore(
+            uri=milvus_uri,
+            db_name=os.getenv("REPORT_QA_MILVUS_DB", "db_crypto_report"),
+            user=os.getenv("REPORT_QA_MILVUS_USER", "user_crypto_report"),
+            pwd=os.getenv("REPORT_QA_MILVUS_PWD", "xidianDBA"),
+        )
     if os.getenv("REPORT_QA_DROP_OLD") == "1" and vector_store.collection_exists(
         COLLECTION_NAME
     ):
@@ -378,10 +347,11 @@ def main() -> None:
     total = len(documents)
     print(f"待入库文档数: {total}")
 
+    embedding_model = build_default_report_client_provider().build_report_embedding_model()
     first_batch = documents[:batch_size]
-    first_embeddings = qwen_text_embedding_v4([_format_for_embedding(d) for d in first_batch])
+    first_embeddings = embedding_model.embed_documents([_format_for_embedding(d) for d in first_batch])
     if not first_embeddings:
-        raise RuntimeError("Embedding 返回为空，请检查 QWEN_API_KEY / 网络配置。")
+        raise RuntimeError("Embedding 返回为空，请检查 REPORT_EMBEDDING_BASE_URL / vLLM 服务。")
 
     dimension = len(first_embeddings[0])
     config = CollectionConfig(
@@ -402,7 +372,7 @@ def main() -> None:
 
     for start in range(batch_size, total, batch_size):
         batch = documents[start : start + batch_size]
-        embeddings = qwen_text_embedding_v4([_format_for_embedding(d) for d in batch])
+        embeddings = embedding_model.embed_documents([_format_for_embedding(d) for d in batch])
         if not embeddings:
             raise RuntimeError(f"Embedding 失败，批次起点: {start}")
 
@@ -416,7 +386,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    finally:
-        _release_milvus_lite()
+    main()

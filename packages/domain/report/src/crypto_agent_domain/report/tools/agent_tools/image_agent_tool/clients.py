@@ -3,7 +3,6 @@ from __future__ import annotations
 import base64
 import io
 import json
-import os
 from http import HTTPStatus
 from typing import Any
 
@@ -11,16 +10,17 @@ import docx
 import fitz
 import openpyxl
 
-from crypto_agent_domain.report.integrations import build_default_report_client_provider
+from crypto_agent_domain.report.integrations import (
+    build_default_report_client_provider,
+    get_report_vision_model_name,
+    report_llm_extra_body,
+)
 from .constants import SECTION_MAPPING
 
 
-DASHSCOPE_API_KEY = os.getenv("DASHSCOPE_API_KEY")
-MODEL_NAME = "qwen2.5-vl-72b-instruct"
 _CLIENT_PROVIDER = build_default_report_client_provider()
 
 MODEL_CONFIG = {
-    "model": MODEL_NAME,
     "temperature": 0.01,
     "top_p": 0.1,
     "max_tokens": 4096,
@@ -164,13 +164,11 @@ def extract_images_from_stream(file_bytes: bytes, filename: str) -> list[str]:
 
 def call_qwen_vl(base64_str: str) -> dict[str, Any]:
     """调用视觉模型并把分类码映射到内部变量。"""
-    if not DASHSCOPE_API_KEY:
-        return {"error": "DASHSCOPE_API_KEY is not configured"}
     image_url = base64_str if base64_str.startswith("data:image") else f"data:image/jpeg;base64,{base64_str}"
-    client = _CLIENT_PROVIDER.build_dashscope_openai_client()
+    client = _CLIENT_PROVIDER.build_report_openai_client()
     try:
         response = client.chat.completions.create(
-            model=MODEL_CONFIG["model"],
+            model=get_report_vision_model_name(),
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {
@@ -185,6 +183,7 @@ def call_qwen_vl(base64_str: str) -> dict[str, Any]:
             top_p=MODEL_CONFIG["top_p"],
             max_tokens=MODEL_CONFIG["max_tokens"],
             response_format={"type": "json_object"},
+            extra_body=report_llm_extra_body(),
         )
         content = response.choices[0].message.content or "{}"
         data = json.loads(content.replace("```json", "").replace("```", "").strip())
@@ -202,15 +201,14 @@ def call_qwen_vl(base64_str: str) -> dict[str, Any]:
 
 def call_qwen_text(prompt: str, max_tokens: int = 100, temperature: float = 0.1) -> str:
     """轻量文本调用，用于识别是否是提图意图。"""
-    if not DASHSCOPE_API_KEY:
-        return '{"is_extract": false, "confidence": 0.0}'
-    client = _CLIENT_PROVIDER.build_dashscope_openai_client()
+    client = _CLIENT_PROVIDER.build_report_openai_client()
     response = client.chat.completions.create(
-        model=MODEL_CONFIG["model"],
+        model=get_report_vision_model_name(),
         messages=[{"role": "user", "content": prompt}],
         temperature=temperature,
         top_p=MODEL_CONFIG["top_p"],
         max_tokens=max_tokens,
         response_format={"type": "json_object"},
+        extra_body=report_llm_extra_body(),
     )
     return (response.choices[0].message.content or "").replace("```json", "").replace("```", "").strip()

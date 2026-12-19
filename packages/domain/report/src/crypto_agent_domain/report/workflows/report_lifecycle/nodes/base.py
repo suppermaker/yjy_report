@@ -7,11 +7,11 @@ from typing import Any
 
 from langchain.agents import create_agent
 from langchain_core.callbacks.manager import adispatch_custom_event
-from langchain_core.messages import AIMessage, AnyMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import ensure_config, get_async_callback_manager_for_config
 
-from crypto_agent_infra.llm.completion.qwen import qwen3_max
+from crypto_agent_domain.report.integrations import build_default_report_client_provider
 from crypto_agent_domain.report.tools.sessions import FileSessionStore
 
 from ..context import (
@@ -31,7 +31,7 @@ from ..runtime_config import DEFAULT_CHAPTER_ID, LOGGER, _configurable
 WINDOW_SIZE = 6
 
 _BASE_AGENT = create_agent(
-    model=qwen3_max,
+    model=build_default_report_client_provider().build_orchestrator_llm(),
     tools=[read_local_file, run_image_agent_tool],
     system_prompt=build_system_prompt(phase="orchestrator"),
     state_schema=ReportState,
@@ -220,7 +220,7 @@ def prepare_context_state(
 def _runtime_messages(state: ReportState | dict[str, Any], ctx_buffer: str) -> list[AnyMessage]:
     """构建本次模型输入：ctx_buffer 承载业务上下文，历史消息只取滑动窗口。"""
     window = list(state.get("messages") or [])[-WINDOW_SIZE:]
-    return [SystemMessage(content=ctx_buffer)] + window
+    return [HumanMessage(content=f"【运行上下文】\n{ctx_buffer}")] + window
 
 
 async def _sanitize_tool_messages(

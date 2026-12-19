@@ -5,7 +5,7 @@ from langchain.tools import tool
 from langchain_core.messages import AIMessage, SystemMessage
 from langgraph.types import Command
 
-from crypto_agent_infra.llm.completion.qwen import qwen3_max
+from crypto_agent_domain.report.integrations import build_default_report_client_provider
 
 from crypto_agent_domain.report.state import ReportState
 from crypto_agent_domain.report.orchestration.report_status import (
@@ -392,7 +392,7 @@ def router_node(state: ReportState):
     )
 
     # 1. 调用 LLM
-    model_tool = qwen3_max.bind_tools(
+    model_tool = build_default_report_client_provider().build_router_llm().bind_tools(
         [
             route_to_image,
             route_to_orchestrator,

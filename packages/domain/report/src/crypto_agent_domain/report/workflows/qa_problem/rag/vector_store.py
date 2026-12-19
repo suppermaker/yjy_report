@@ -1,17 +1,18 @@
 import logging
+import math
 import os
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from crypto_agent_infra.storage.vector.milvus_store import MilvusVectorStore
+from crypto_agent_domain.report.integrations import build_default_report_client_provider
+from crypto_agent_domain.report.integrations.qa_index import COLLECTION_NAME, QA_INDEX_FILENAME
 
 logger = logging.getLogger(__name__)
 
-COLLECTION_NAME = os.getenv("REPORT_QA_COLLECTION", "report_qa_collection")
 
 _QA_ROOT = Path(__file__).resolve().parents[1]
-_PACKAGE_LOCAL_URI = _QA_ROOT / "milvus_0.6b.db"
 
 
 def _find_repo_root(start: Path) -> Path:
@@ -23,26 +24,18 @@ def _find_repo_root(start: Path) -> Path:
 
 _REPO_ROOT = _find_repo_root(_QA_ROOT)
 _PIPELINE_LOCAL_URI = (
-    _REPO_ROOT / "scripts" / "data_pipelines" / "report_qa" / "milvus_0.6b.db"
+    _REPO_ROOT / "scripts" / "data_pipelines" / "report_qa" / QA_INDEX_FILENAME
 )
 
 _VECTOR_STORE: Optional[MilvusVectorStore] = None
 _VECTOR_STORE_ERROR: Exception | None = None
-_EMBEDDING_ERROR: Exception | None = None
-_RERANK_ERROR: Exception | None = None
 _LOCAL_DOC_CACHE: List[Dict[str, str]] | None = None
 _QID_ROW_PATTERN = re.compile(r"\|\s*\d+\s*\|\s*(Q\d{5})\s*\|")
 _TOKEN_RE = re.compile(r"[A-Za-z0-9_/\-\.]+|[\u4e00-\u9fff]+")
 
 
 def _get_store_mode() -> str:
-    explicit = os.getenv("REPORT_QA_VECTOR_STORE_MODE")
-    if explicit:
-        return explicit.strip().lower()
-    uri = os.getenv("MILVUS_URI")
-    if uri and not _looks_like_db_path(uri):
-        return "server"
-    return "local"
+    return os.getenv("REPORT_QA_VECTOR_STORE_MODE", "local").strip().lower()
 
 
 def _get_db_config() -> tuple[str, str, str]:
@@ -233,17 +226,6 @@ def _lookup_question_in_files(qid: str) -> Optional[Dict[str, Any]]:
     return None
 
 
-def _start_milvus_lite(db_path: Path, address: str) -> str:
-    from milvus_lite.server_manager import server_manager_instance
-
-    db_path = db_path.expanduser().resolve()
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    uri = server_manager_instance.start_and_get_uri(str(db_path), address)
-    if uri is None:
-        raise RuntimeError(f"Failed to start milvus-lite for {db_path}")
-    return f"http://{address}"
-
-
 def _init_server_vector_store() -> MilvusVectorStore:
     uri = os.getenv("MILVUS_URI")
     if uri:
@@ -258,18 +240,11 @@ def _init_server_vector_store() -> MilvusVectorStore:
 
 
 def _init_local_vector_store() -> MilvusVectorStore:
-    uri = os.getenv("REPORT_QA_MILVUS_LOCAL_URI") or os.getenv("MILVUS_URI")
-    if not uri:
-        uri = str(_PIPELINE_LOCAL_URI) if _PIPELINE_LOCAL_URI.exists() else str(_PACKAGE_LOCAL_URI)
-
-    if _looks_like_db_path(uri):
-        address = os.getenv("REPORT_QA_MILVUS_LITE_ADDRESS", "127.0.0.1:19530")
-        uri = _start_milvus_lite(Path(uri), address)
-    else:
-        uri = _normalize_server_uri(uri)
-
-    db_name, user, pwd = _get_db_config()
-    return MilvusVectorStore(uri=uri, db_name=db_name, user=user, pwd=pwd)
+    uri = os.getenv("REPORT_QA_MILVUS_LOCAL_URI") or str(_PIPELINE_LOCAL_URI)
+    path = Path(uri).expanduser().resolve()
+    if not path.exists():
+        raise FileNotFoundError(f"Report QA index not built: {path}")
+    return MilvusVectorStore(uri=str(path), db_name="default", user="", pwd="")
 
 
 def get_vector_store() -> Optional[MilvusVectorStore]:
@@ -294,18 +269,24 @@ def get_vector_store() -> Optional[MilvusVectorStore]:
 
 
 def _embed_query(text: str) -> List[float]:
-    global _EMBEDDING_ERROR
-    if _EMBEDDING_ERROR is not None:
-        return []
     try:
-        from crypto_agent_infra.llm.embedding.qwen import qwen_text_embedding_v4
-
-        vectors = qwen_text_embedding_v4([text]) or []
-        return vectors[0] if vectors else []
-    except Exception as exc:
-        _EMBEDDING_ERROR = exc
-        logger.exception("report_qa embedding unavailable: %s", exc)
+        return build_default_report_client_provider().build_report_embedding_model().embed_query(text)
+    except Exception:
+        logger.exception("report_qa embedding unavailable")
         return []
+
+
+def _rerank_with_embeddings(
+    query_vector: List[float], documents: List[str], top_n: int
+) -> List[Dict[str, Any]]:
+    embedding = build_default_report_client_provider().build_report_embedding_model()
+    query_norm = math.hypot(*query_vector)
+    results = []
+    for index, vector in enumerate(embedding.embed_documents(documents)):
+        norm = query_norm * math.hypot(*vector)
+        score = sum(a * b for a, b in zip(query_vector, vector, strict=True)) / norm if norm else 0.0
+        results.append({"index": index, "score": score})
+    return sorted(results, key=lambda item: item["score"], reverse=True)[:top_n]
 
 
 def get_question_by_id(qid: str) -> Optional[Dict[str, Any]]:
@@ -381,20 +362,11 @@ def search_questions(
     use_rerank = os.getenv("REPORT_QA_USE_RERANK", "0") == "1"
     rerank_results = []
 
-    global _RERANK_ERROR
-    if use_rerank and _RERANK_ERROR is None:
+    if use_rerank:
         try:
-            from crypto_agent_infra.llm.rerank.qwen import qwen3_reranker
-
-            rerank_docs = [c["text"] for c in candidates]
-            rerank_results = qwen3_reranker(
-                query=query, documents=rerank_docs, top_n=top_n
-            )
-        except Exception as exc:
-            _RERANK_ERROR = exc
-            logger.exception(
-                "report_qa reranker unavailable, fallback to vector score: %s", exc
-            )
+            rerank_results = _rerank_with_embeddings(vector, [c["text"] for c in candidates], top_n)
+        except Exception:
+            logger.exception("report_qa reranker unavailable, fallback to vector score")
 
     if rerank_results:
         final_docs: List[Dict[str, Any]] = []

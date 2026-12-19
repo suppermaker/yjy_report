@@ -28,3 +28,11 @@ REPORTAgent -> orchestration -> workflows/report_lifecycle | workflows/image | w
 uv run pytest packages/domain/report/tests -q
 uv build --package crypto-agent-report
 ```
+
+## 本地 vLLM
+
+Report 默认使用 `http://127.0.0.1:8000/v1` 的 `Qwen3.8-27B-FP8`（文本、视觉、工具调用），以及 `http://127.0.0.1:8001/v1` 的 `Qwen3-Embedding-0.6B`（文档及 QA 向量）。27B 服务须开启 `--enable-auto-tool-choice --tool-call-parser qwen3_coder`。同机运行时无需云端密钥；容器内运行需让这两个地址指向宿主机，或使用宿主机网络。
+
+可用 `REPORT_LLM_BASE_URL`、`REPORT_LLM_MODEL`、`REPORT_LLM_API_KEY` 和 `REPORT_EMBEDDING_BASE_URL`、`REPORT_EMBEDDING_MODEL`、`REPORT_EMBEDDING_API_KEY` 显式覆盖。旧部署如残留 `REPORT_*_LLM_MODEL` 阶段级覆盖，也要清除或更新。
+
+QA 默认读取新的本地 Milvus 索引。切换向量模型后不要复用旧索引：在仓库根目录执行 `uv run python scripts/data_pipelines/report_qa/qa_ingest.py`。之前的报告材料如需向量检索，也需要重新向量化。

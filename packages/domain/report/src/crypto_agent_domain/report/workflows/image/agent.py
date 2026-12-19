@@ -3,7 +3,6 @@ from deepagents.middleware import SkillsMiddleware
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import MemorySaver
 from crypto_agent_core.interfaces.agents import DomainAgent
-from crypto_agent_infra.llm.completion.qwen import qwen3_max
 
 from typing import Annotated, List, Dict, Any
 from typing_extensions import TypedDict

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import json
 from typing import Any, AsyncGenerator, Dict, List
 
 from langgraph.errors import GraphInterrupt
@@ -41,6 +42,26 @@ class AgentChatService:
             return agent.create_agent_by_name(model)
         return agent.create_default_agent()
 
+    def _is_internal_tool_stream_chunk(self, chunk: Any) -> bool:
+        if getattr(chunk, "tool_call_chunks", None) or getattr(chunk, "tool_calls", None):
+            return True
+
+        content = getattr(chunk, "content", None)
+        if not isinstance(content, str) or not content.strip():
+            return False
+        try:
+            parsed = json.loads(content)
+        except json.JSONDecodeError:
+            return False
+        if not isinstance(parsed, list):
+            return False
+        return all(
+            isinstance(item, dict)
+            and isinstance(item.get("name"), str)
+            and item["name"].startswith("route_to_")
+            for item in parsed
+        )
+
     async def stream_chat(
         self, messages: List[Dict], model: str, chat_id: str, user_id: str
     ) -> AsyncGenerator[StreamEvent, None]:
@@ -59,6 +80,7 @@ class AgentChatService:
             agent_input = {"messages": messages}
 
         thinking_flag = False
+        emitted_content = False
 
         async for event in agent_instance.astream_events(
             input=agent_input,
@@ -86,6 +108,7 @@ class AgentChatService:
                     yield StreamEvent(type="thinking_end", run_id=run_id)
                 elif event["name"] == "content::custom":
                     chunk = event["data"].get("chunk", "")
+                    emitted_content = True
                     yield StreamEvent(type="content", data=chunk.content, run_id=run_id)
                 continue
 
@@ -97,9 +120,14 @@ class AgentChatService:
                 # 跳过内部进度标记且处于思考状态的情况
                 if "internal::progress" in tags and thinking_flag:
                     continue
+                if self._is_internal_tool_stream_chunk(chunk):
+                    continue
 
                 if chunk and hasattr(chunk, "content"):
-                    yield StreamEvent(type="content", data=chunk.content, run_id=run_id)
+                    content = chunk.content
+                    if content:
+                        emitted_content = True
+                        yield StreamEvent(type="content", data=content, run_id=run_id)
                 continue
 
             # 处理模型结束后的友好输出
@@ -108,9 +136,22 @@ class AgentChatService:
                     async for chunk in user_friendly_output_node(
                         event["data"].get("output")
                     ):
+                        emitted_content = True
                         yield StreamEvent(
                             type="content", data=chunk.content, run_id=run_id
                         )
+                continue
+
+            if event["event"] == "on_chain_end" and event.get("name") == "Report Generation Expert":
+                if emitted_content:
+                    continue
+                output = event.get("data", {}).get("output")
+                messages = output.get("messages") if isinstance(output, dict) else None
+                if messages:
+                    content = getattr(messages[-1], "content", "")
+                    if isinstance(content, str) and content:
+                        emitted_content = True
+                        yield StreamEvent(type="content", data=content, run_id=run_id)
                 continue
 
             # 处理工具结束（待办事项特殊逻辑）

@@ -8,14 +8,22 @@ from typing import Any, Callable
 import requests
 
 
+DEFAULT_REPORT_CHAT_MODEL = "Qwen3.8-27B-Uncensored-FP8"
+DEFAULT_REPORT_CHAT_BASE_URL = "http://127.0.0.1:8000/v1"
+DEFAULT_REPORT_EMBEDDING_MODEL = "Qwen3-Embedding-0.6B"
+DEFAULT_REPORT_EMBEDDING_BASE_URL = "http://127.0.0.1:8001/v1"
+_LOCAL_API_KEY = "EMPTY"
+
+
 @dataclass(frozen=True)
 class ChatModelSpec:
     """Report workflow chat model wiring sourced from environment variables."""
 
     model: str
     temperature: float
-    api_key_env: str = "QWEN_API_KEY"
-    base_url_env: str = "QWEN_BASE_URL"
+    api_key_env: str = "REPORT_LLM_API_KEY"
+    base_url_env: str = "REPORT_LLM_BASE_URL"
+    model_env: str | None = None
     timeout_seconds: float = 120.0
     max_retries: int = 1
     max_tokens: int | None = None
@@ -38,7 +46,10 @@ class EmbeddingModelSpec:
     """Embedding model wiring sourced from environment variables."""
 
     model: str
-    api_key_env: str = "DASHSCOPE_API_KEY"
+    api_key_env: str = "REPORT_EMBEDDING_API_KEY"
+    base_url: str = DEFAULT_REPORT_EMBEDDING_BASE_URL
+    base_url_env: str = "REPORT_EMBEDDING_BASE_URL"
+    model_env: str = "REPORT_EMBEDDING_MODEL"
 
 
 @dataclass(frozen=True)
@@ -52,8 +63,9 @@ class MilvusVectorStoreSpec:
 
 
 PREPROCESSOR_CHAT_MODEL = ChatModelSpec(
-    model="qwen3-max",
+    model=DEFAULT_REPORT_CHAT_MODEL,
     temperature=0,
+    model_env="REPORT_PREPROCESSOR_LLM_MODEL",
     timeout_seconds=300.0,
     max_retries=1,
     max_tokens=4096,
@@ -62,21 +74,53 @@ PREPROCESSOR_CHAT_MODEL = ChatModelSpec(
     max_tokens_env="REPORT_PREPROCESSOR_LLM_MAX_TOKENS",
 )
 WRITER_CHAT_MODEL = ChatModelSpec(
-    model="qwen3.7-max",
+    model=DEFAULT_REPORT_CHAT_MODEL,
     temperature=0.1,
+    model_env="REPORT_WRITER_LLM_MODEL",
     timeout_seconds=300.0,
     max_retries=1,
-    max_tokens=18192,
+    max_tokens=12000,
     timeout_env="REPORT_WRITER_LLM_TIMEOUT_SECONDS",
     max_retries_env="REPORT_WRITER_LLM_MAX_RETRIES",
     max_tokens_env="REPORT_WRITER_LLM_MAX_TOKENS",
 )
-DASHSCOPE_OPENAI_CLIENT = OpenAICompatibleSpec(
-    api_key_env="DASHSCOPE_API_KEY",
-    base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
-    base_url_env="DASHSCOPE_BASE_URL",
+ROUTER_CHAT_MODEL = ChatModelSpec(
+    model=DEFAULT_REPORT_CHAT_MODEL,
+    temperature=0,
+    model_env="REPORT_ROUTER_LLM_MODEL",
+    timeout_seconds=120.0,
+    max_retries=1,
+    max_tokens=512,
+    timeout_env="REPORT_ROUTER_LLM_TIMEOUT_SECONDS",
+    max_retries_env="REPORT_ROUTER_LLM_MAX_RETRIES",
+    max_tokens_env="REPORT_ROUTER_LLM_MAX_TOKENS",
 )
-DASHSCOPE_EMBEDDING_MODEL = EmbeddingModelSpec(model="text-embedding-v3")
+ORCHESTRATOR_CHAT_MODEL = ChatModelSpec(
+    model=DEFAULT_REPORT_CHAT_MODEL,
+    temperature=0,
+    model_env="REPORT_ORCHESTRATOR_LLM_MODEL",
+    timeout_seconds=120.0,
+    max_retries=1,
+    timeout_env="REPORT_ORCHESTRATOR_LLM_TIMEOUT_SECONDS",
+    max_retries_env="REPORT_ORCHESTRATOR_LLM_MAX_RETRIES",
+    max_tokens_env="REPORT_ORCHESTRATOR_LLM_MAX_TOKENS",
+)
+QA_CHAT_MODEL = ChatModelSpec(
+    model=DEFAULT_REPORT_CHAT_MODEL,
+    temperature=0,
+    model_env="REPORT_QA_LLM_MODEL",
+    timeout_seconds=120.0,
+    max_retries=1,
+    timeout_env="REPORT_QA_LLM_TIMEOUT_SECONDS",
+    max_retries_env="REPORT_QA_LLM_MAX_RETRIES",
+    max_tokens_env="REPORT_QA_LLM_MAX_TOKENS",
+)
+REPORT_OPENAI_CLIENT = OpenAICompatibleSpec(
+    api_key_env="REPORT_LLM_API_KEY",
+    base_url=DEFAULT_REPORT_CHAT_BASE_URL,
+    base_url_env="REPORT_LLM_BASE_URL",
+)
+REPORT_EMBEDDING_MODEL = EmbeddingModelSpec(model=DEFAULT_REPORT_EMBEDDING_MODEL)
 REPORT_MILVUS_VECTOR_STORE = MilvusVectorStoreSpec()
 
 ChatModelFactory = Callable[[ChatModelSpec], Any]
@@ -178,24 +222,33 @@ class ReportClientProvider:
     def build_writer_llm(self) -> Any:
         return self.build_chat_model(WRITER_CHAT_MODEL)
 
+    def build_router_llm(self) -> Any:
+        return self.build_chat_model(ROUTER_CHAT_MODEL)
+
+    def build_orchestrator_llm(self) -> Any:
+        return self.build_chat_model(ORCHESTRATOR_CHAT_MODEL)
+
+    def build_qa_llm(self) -> Any:
+        return self.build_chat_model(QA_CHAT_MODEL)
+
     def build_openai_compatible_client(self, spec: OpenAICompatibleSpec) -> Any:
         return self._openai_client_factory(spec)
 
-    def build_dashscope_openai_client(self) -> Any:
-        return self.build_openai_compatible_client(DASHSCOPE_OPENAI_CLIENT)
+    def build_report_openai_client(self) -> Any:
+        return self.build_openai_compatible_client(REPORT_OPENAI_CLIENT)
 
     def build_embedding_model(self, spec: EmbeddingModelSpec) -> Any:
         return self._embedding_model_factory(spec)
 
-    def build_dashscope_embedding_model(self) -> Any:
-        return self.build_embedding_model(DASHSCOPE_EMBEDDING_MODEL)
+    def build_report_embedding_model(self) -> Any:
+        return self.build_embedding_model(REPORT_EMBEDDING_MODEL)
 
     def build_vector_store_runtime(
         self,
         spec: MilvusVectorStoreSpec,
         embedding_model: Any | None = None,
     ) -> ReportVectorStoreRuntime:
-        model = embedding_model if embedding_model is not None else self.build_dashscope_embedding_model()
+        model = embedding_model if embedding_model is not None else self.build_report_embedding_model()
         return self._vector_store_runtime_factory(spec, model)
 
     def build_document_vector_store_runtime(self) -> ReportVectorStoreRuntime:
@@ -209,15 +262,37 @@ def build_default_report_client_provider() -> ReportClientProvider:
 def _build_chat_model(spec: ChatModelSpec) -> Any:
     from langchain_openai import ChatOpenAI
 
+    model = _env_str(spec.model_env, spec.model)
+    api_key = _env_value(spec.api_key_env, _LOCAL_API_KEY)
+    base_url = _env_value(spec.base_url_env, DEFAULT_REPORT_CHAT_BASE_URL)
     return ChatOpenAI(
-        model=spec.model,
+        model=model,
         temperature=spec.temperature,
-        api_key=os.getenv(spec.api_key_env),
-        base_url=os.getenv(spec.base_url_env),
+        api_key=api_key,
+        base_url=base_url,
         timeout=_env_float(spec.timeout_env, spec.timeout_seconds),
         max_retries=_env_int(spec.max_retries_env, spec.max_retries),
         max_tokens=_env_optional_int(spec.max_tokens_env, spec.max_tokens),
+        extra_body=report_llm_extra_body(),
+        disable_streaming="tool_calling",
     )
+
+
+def _env_value(name: str | None, default: str) -> str:
+    value = os.getenv(name, "").strip() if name else ""
+    return value or default
+
+
+def _env_str(env_name: str | None, default: str) -> str:
+    return _env_value(env_name, _env_value("REPORT_LLM_MODEL", default))
+
+
+def get_report_vision_model_name() -> str:
+    return _env_str("REPORT_VISION_LLM_MODEL", DEFAULT_REPORT_CHAT_MODEL)
+
+
+def report_llm_extra_body() -> dict[str, Any]:
+    return {"enable_thinking": False, "chat_template_kwargs": {"enable_thinking": False}}
 
 
 def _env_float(env_name: str | None, default: float) -> float:
@@ -268,17 +343,24 @@ def _env_optional_int(env_name: str | None, default: int | None) -> int | None:
 def _build_openai_compatible_client(spec: OpenAICompatibleSpec) -> Any:
     from openai import OpenAI
 
-    base_url = os.getenv(spec.base_url_env) if spec.base_url_env else None
-    return OpenAI(api_key=os.getenv(spec.api_key_env), base_url=base_url or spec.base_url)
+    return OpenAI(
+        api_key=_env_value(spec.api_key_env, _LOCAL_API_KEY),
+        base_url=_env_value(spec.base_url_env, spec.base_url),
+    )
 
 
 def _build_embedding_model(spec: EmbeddingModelSpec) -> Any:
-    from langchain_community.embeddings import DashScopeEmbeddings
+    from langchain_openai import OpenAIEmbeddings
 
-    api_key = os.getenv(spec.api_key_env)
-    if not api_key:
-        raise ValueError(f"{spec.api_key_env} is required to build embedding model `{spec.model}`.")
-    return DashScopeEmbeddings(model=spec.model, dashscope_api_key=api_key)
+    return OpenAIEmbeddings(
+        model=_env_value(spec.model_env, spec.model),
+        api_key=_env_value(spec.api_key_env, _LOCAL_API_KEY),
+        base_url=_env_value(spec.base_url_env, spec.base_url),
+        # Send text, not OpenAI-tokenizer IDs, to the Qwen tokenizer on vLLM.
+        check_embedding_ctx_length=False,
+        chunk_size=32,
+        request_timeout=120,
+    )
 
 
 def _build_vector_store_runtime(spec: MilvusVectorStoreSpec, embedding_model: Any) -> ReportVectorStoreRuntime:

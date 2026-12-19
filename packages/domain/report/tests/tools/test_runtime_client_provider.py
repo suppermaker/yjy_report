@@ -4,8 +4,8 @@ import asyncio
 
 from crypto_agent_domain.report.tools import (
     ChatModelSpec,
-    DASHSCOPE_OPENAI_CLIENT,
-    DASHSCOPE_EMBEDDING_MODEL,
+    REPORT_OPENAI_CLIENT,
+    REPORT_EMBEDDING_MODEL,
     EmbeddingModelSpec,
     OpenAICompatibleSpec,
     PREPROCESSOR_CHAT_MODEL,
@@ -26,8 +26,8 @@ def test_report_client_provider_uses_named_chat_specs() -> None:
 
     provider = ReportClientProvider(chat_model_factory=fake_chat_factory)
 
-    assert provider.build_preprocessor_llm() == {"model": "qwen3-max", "temperature": 0}
-    assert provider.build_writer_llm() == {"model": "qwen-max", "temperature": 0.1}
+    assert provider.build_preprocessor_llm() == {"model": "Qwen3.8-27B-FP8", "temperature": 0}
+    assert provider.build_writer_llm() == {"model": "Qwen3.8-27B-FP8", "temperature": 0.1}
     assert captured == [PREPROCESSOR_CHAT_MODEL, WRITER_CHAT_MODEL]
 
 
@@ -40,11 +40,11 @@ def test_report_client_provider_uses_named_openai_compatible_specs() -> None:
 
     provider = ReportClientProvider(openai_client_factory=fake_openai_factory)
 
-    assert provider.build_dashscope_openai_client() == {
-        "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
-        "api_key_env": "DASHSCOPE_API_KEY",
+    assert provider.build_report_openai_client() == {
+        "base_url": "http://127.0.0.1:8000/v1",
+        "api_key_env": "REPORT_LLM_API_KEY",
     }
-    assert captured == [DASHSCOPE_OPENAI_CLIENT]
+    assert captured == [REPORT_OPENAI_CLIENT]
 
 
 def test_default_openai_compatible_client_allows_base_url_env_override(monkeypatch) -> None:
@@ -54,12 +54,12 @@ def test_default_openai_compatible_client_allows_base_url_env_override(monkeypat
         def __init__(self, **kwargs: object) -> None:
             captured.update(kwargs)
 
-    monkeypatch.setenv("DASHSCOPE_API_KEY", "test-key")
-    monkeypatch.setenv("DASHSCOPE_BASE_URL", "https://dashscope-proxy.example/v1")
+    monkeypatch.setenv("REPORT_LLM_API_KEY", "test-key")
+    monkeypatch.setenv("REPORT_LLM_BASE_URL", "https://dashscope-proxy.example/v1")
     monkeypatch.setattr("openai.OpenAI", FakeOpenAI)
 
     provider = ReportClientProvider()
-    provider.build_dashscope_openai_client()
+    provider.build_report_openai_client()
 
     assert captured == {
         "api_key": "test-key",
@@ -74,8 +74,8 @@ def test_default_chat_model_uses_bounded_timeout_and_retries(monkeypatch) -> Non
         def __init__(self, **kwargs: object) -> None:
             captured.update(kwargs)
 
-    monkeypatch.setenv("QWEN_API_KEY", "test-key")
-    monkeypatch.setenv("QWEN_BASE_URL", "https://qwen-proxy.example/v1")
+    monkeypatch.setenv("REPORT_LLM_API_KEY", "test-key")
+    monkeypatch.setenv("REPORT_LLM_BASE_URL", "https://qwen-proxy.example/v1")
     monkeypatch.setenv("REPORT_WRITER_LLM_TIMEOUT_SECONDS", "15.5")
     monkeypatch.setenv("REPORT_WRITER_LLM_MAX_RETRIES", "0")
     monkeypatch.setenv("REPORT_WRITER_LLM_MAX_TOKENS", "1234")
@@ -85,13 +85,15 @@ def test_default_chat_model_uses_bounded_timeout_and_retries(monkeypatch) -> Non
     provider.build_writer_llm()
 
     assert captured == {
-        "model": "qwen-max",
+        "model": "Qwen3.8-27B-FP8",
         "temperature": 0.1,
         "api_key": "test-key",
         "base_url": "https://qwen-proxy.example/v1",
         "timeout": 15.5,
         "max_retries": 0,
         "max_tokens": 1234,
+        "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
+        "disable_streaming": "tool_calling",
     }
 
 
@@ -104,11 +106,11 @@ def test_report_client_provider_uses_named_embedding_specs() -> None:
 
     provider = ReportClientProvider(embedding_model_factory=fake_embedding_factory)
 
-    assert provider.build_dashscope_embedding_model() == {
-        "model": "text-embedding-v3",
-        "api_key_env": "DASHSCOPE_API_KEY",
+    assert provider.build_report_embedding_model() == {
+        "model": "Qwen3-Embedding-0.6B",
+        "api_key_env": "REPORT_EMBEDDING_API_KEY",
     }
-    assert captured == [DASHSCOPE_EMBEDDING_MODEL]
+    assert captured == [REPORT_EMBEDDING_MODEL]
 
 
 def test_report_vector_store_runtime_embeds_and_queries_with_configured_clients() -> None:
@@ -177,21 +179,25 @@ def test_report_client_provider_builds_vector_store_runtime_from_factories() -> 
 
     assert runtime == {
         "spec": REPORT_MILVUS_VECTOR_STORE,
-        "embedding_model": {"embedding": "text-embedding-v3"},
+        "embedding_model": {"embedding": "Qwen3-Embedding-0.6B"},
     }
-    assert captured == [DASHSCOPE_EMBEDDING_MODEL, REPORT_MILVUS_VECTOR_STORE, {"embedding": "text-embedding-v3"}]
+    assert captured == [REPORT_EMBEDDING_MODEL, REPORT_MILVUS_VECTOR_STORE, {"embedding": "Qwen3-Embedding-0.6B"}]
 
 
-def test_default_embedding_model_requires_api_key(monkeypatch) -> None:
-    monkeypatch.delenv("DASHSCOPE_API_KEY", raising=False)
-    provider = ReportClientProvider()
+def test_default_embedding_model_uses_local_vllm_and_sends_text(monkeypatch) -> None:
+    captured = {}
+    for key in ("REPORT_EMBEDDING_API_KEY", "REPORT_EMBEDDING_BASE_URL", "REPORT_EMBEDDING_MODEL"):
+        monkeypatch.delenv(key, raising=False)
 
-    try:
-        provider.build_dashscope_embedding_model()
-    except ValueError as exc:
-        assert "DASHSCOPE_API_KEY is required" in str(exc)
-    else:
-        raise AssertionError("expected missing DASHSCOPE_API_KEY to raise ValueError")
+    def capture(**kwargs):
+        captured.update(kwargs)
+
+    monkeypatch.setattr("langchain_openai.OpenAIEmbeddings", capture)
+    ReportClientProvider().build_report_embedding_model()
+    assert captured["model"] == "Qwen3-Embedding-0.6B"
+    assert captured["base_url"] == "http://127.0.0.1:8001/v1"
+    assert captured["api_key"] == "EMPTY"
+    assert captured["check_embedding_ctx_length"] is False
 
 
 def test_report_http_client_runs_requests_through_single_async_boundary() -> None:
